@@ -39,7 +39,7 @@ from playhouse.postgres_ext import (
     PostgresqlExtDatabase,
     UUIDField,
 )
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, PrivateAttr, field_validator, model_validator
 from starlette.status import HTTP_403_FORBIDDEN
 from starlette.concurrency import run_in_threadpool
 
@@ -304,6 +304,16 @@ _MIME_RE = re.compile(
 )
 _URL_RE = re.compile(r'^[a-zA-Z][a-zA-Z0-9+\-.]*://.+')
 _TEL_RE = re.compile(r'^[+\d(][\d\s\-().+xX#*]{4,}$')
+# RFC 3339 date-time (the form draft-ietf-vcon-vcon-core-04 requires for
+# created_at), restricted to upper-case ``T``/``Z`` so the server's own
+# ``datetime.fromisoformat`` readers of the stored value can parse it.
+_RFC3339_DATE_TIME_RE = re.compile(
+    r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$'
+)
+# Members the server's own readers index directly (common/vcon.py, the
+# storage backends, several links, index_vcon). When a client omits one,
+# the stored vCon gets an empty array -- valid under core-04.
+_REQUIRED_LIST_MEMBERS = ("parties", "dialog", "analysis", "attachments")
 
 
 class DialogEntry(BaseModel):
@@ -393,6 +403,37 @@ class Vcon(BaseModel):
     dialog: List[DialogEntry] = []
     analysis: List[Dict] = []
     attachments: List[Dict] = []
+
+    # The client's created_at string, kept when it is a valid RFC 3339
+    # date-time so storage does not lose precision beyond microseconds.
+    _created_at_raw: Optional[str] = PrivateAttr(default=None)
+
+    @model_validator(mode='wrap')
+    @classmethod
+    def keep_raw_created_at(cls, data, handler) -> 'Vcon':
+        """Validate as usual, then remember the client's created_at string."""
+        model = handler(data)
+        raw = data.get("created_at") if isinstance(data, dict) else None
+        if isinstance(raw, str) and _RFC3339_DATE_TIME_RE.match(raw):
+            model._created_at_raw = raw
+        return model
+
+    def to_stored_dict(self) -> dict:
+        """The dict to store: what the client sent, validated.
+
+        Only members the client set are emitted (``exclude_unset``), so the
+        model's defaults never appear as ``null``/``{}``/``[]`` in storage; a
+        member the client did send, even as ``null``, is kept. Deliberate
+        server additions: ``uuid`` in canonical form, ``created_at`` in ISO
+        form when the client's value was not an RFC 3339 string, and an empty
+        array for each of ``_REQUIRED_LIST_MEMBERS`` the client omitted.
+        """
+        stored = self.model_dump(exclude_unset=True)
+        stored["uuid"] = str(self.uuid)
+        stored["created_at"] = self._created_at_raw or self.created_at.isoformat()
+        for member in _REQUIRED_LIST_MEMBERS:
+            stored.setdefault(member, [])
+        return stored
 
     @model_validator(mode='after')
     def check_party_refs(self) -> 'Vcon':
@@ -778,12 +819,9 @@ async def post_vcon(
     try:
         context = extract_otel_trace_context()
         
-        dict_vcon = inbound_vcon.model_dump()
-        dict_vcon["uuid"] = str(inbound_vcon.uuid)
+        dict_vcon = inbound_vcon.to_stored_dict()
         key = f"vcon:{str(dict_vcon['uuid'])}"
-        created_at = datetime.fromisoformat(str(dict_vcon["created_at"]))
-        dict_vcon["created_at"] = created_at.isoformat()
-        timestamp = int(created_at.timestamp())
+        timestamp = int(inbound_vcon.created_at.timestamp())
 
         logger.debug(f"Storing vCon {inbound_vcon.uuid} ({len(dict_vcon)} bytes)")
         await cache_vcon_in_redis(key, dict_vcon)
@@ -880,12 +918,9 @@ async def external_ingress_vcon(
     try:
         context = extract_otel_trace_context()
         
-        dict_vcon = inbound_vcon.model_dump()
-        dict_vcon["uuid"] = str(inbound_vcon.uuid)
+        dict_vcon = inbound_vcon.to_stored_dict()
         key = f"vcon:{str(dict_vcon['uuid'])}"
-        created_at = datetime.fromisoformat(str(dict_vcon["created_at"]))
-        dict_vcon["created_at"] = created_at.isoformat()
-        timestamp = int(created_at.timestamp())
+        timestamp = int(inbound_vcon.created_at.timestamp())
 
         logger.debug(
             f"Storing vCon {inbound_vcon.uuid} ({len(dict_vcon)} bytes) via external ingress"
