@@ -127,7 +127,8 @@ class Vcon:
             # Spec 0.4.0 renamed attachment ``type`` → ``purpose``. New
             # writes use the spec-current key; lookup tolerates both.
             tags_attachment = {"purpose": "tags"}
-            self.vcon_dict["attachments"].append(tags_attachment)
+            self.vcon_dict.setdefault("attachments", []).append(tags_attachment)
+        self._complete_tags_attachment(tags_attachment)
         # Decode existing body so a prior add_tag (or a Redis round-trip
         # via VconRedis._enforce_spec_on_write) round-trips cleanly. Write
         # back as spec-correct ``encoding=json`` + stringified list, per
@@ -145,6 +146,29 @@ class Vcon:
         tags_attachment["body"] = json.dumps(tags)
         tags_attachment["encoding"] = "json"
 
+    def _complete_tags_attachment(self, attachment):
+        """Add the core-04 Attachment members a tags attachment lacks.
+
+        draft-ietf-vcon-vcon-core-04 §4.4 requires ``start``, ``party`` and
+        ``dialog`` on every Attachment Object, and §4.4.5 requires
+        ``mediatype`` on an inline one. Only missing members are added;
+        values already present are never changed.
+
+        - ``mediatype``: ``application/json`` (the body is a JSON list).
+        - ``start``: the current UTC time, RFC 3339.
+        - ``party`` / ``dialog``: index 0, the first party / dialog. Tags
+          describe the whole vCon, not one party or dialog, so the first
+          entry is a placeholder reference. When the vCon has no parties
+          (or no dialog) the member is left out: an index into an empty
+          array would point at nothing.
+        """
+        attachment.setdefault("mediatype", "application/json")
+        attachment.setdefault("start", datetime.now(UTC).isoformat())
+        if self.vcon_dict.get("parties"):
+            attachment.setdefault("party", 0)
+        if self.vcon_dict.get("dialog"):
+            attachment.setdefault("dialog", 0)
+
     def find_attachment_by_purpose(self, purpose):
         # IETF vCon spec 0.4.0 attachment lookup. Matches `purpose` first
         # (spec-current key) and falls back to legacy `type` so attachments
@@ -153,7 +177,7 @@ class Vcon:
         return next(
             (
                 a
-                for a in self.vcon_dict["attachments"]
+                for a in self.vcon_dict.get("attachments") or []
                 if a.get("purpose") == purpose or a.get("type") == purpose
             ),
             None,

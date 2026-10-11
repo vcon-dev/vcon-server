@@ -2,6 +2,8 @@ import pytest
 import warnings
 from vcon import Vcon
 import json
+import re
+from datetime import datetime, timezone
 
 """
 This covers testing the main methods of the Vcon class, including:
@@ -410,3 +412,76 @@ def test_get_tag_preserves_colons_in_value():
     vcon = Vcon.build_new()
     vcon.add_tag("url", "https://example.com/path")
     assert vcon.get_tag("url") == "https://example.com/path"
+
+
+# --- tags attachment carries the core-04 Attachment members -----------------
+# draft-ietf-vcon-vcon-core-04 §4.4 requires start, party and dialog on every
+# Attachment Object; §4.4.5 requires mediatype on an inline (body) attachment.
+
+_RFC3339_UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?\+00:00$")
+
+
+def _vcon_with(parties, dialog):
+    v = Vcon.build_new()
+    v.vcon_dict["parties"] = parties
+    v.vcon_dict["dialog"] = dialog
+    return v
+
+
+def test_add_tag_new_attachment_has_core04_members():
+    v = _vcon_with([{"name": "a"}, {"name": "b"}], [{"type": "text"}])
+    before = datetime.now(timezone.utc)
+    v.add_tag("source", "sipnab")
+    after = datetime.now(timezone.utc)
+
+    att = v.find_attachment_by_purpose("tags")
+    assert att["mediatype"] == "application/json"
+    assert att["encoding"] == "json"
+    assert att["party"] == 0
+    assert att["dialog"] == 0
+    assert _RFC3339_UTC.match(att["start"]), att["start"]
+    assert before <= datetime.fromisoformat(att["start"]) <= after
+
+
+def test_add_tag_second_call_keeps_the_first_start():
+    v = _vcon_with([{"name": "a"}], [{"type": "text"}])
+    v.add_tag("first", "1")
+    start = v.find_attachment_by_purpose("tags")["start"]
+    v.add_tag("second", "2")
+    assert v.find_attachment_by_purpose("tags")["start"] == start
+
+
+def test_add_tag_omits_party_and_dialog_indexes_that_would_dangle():
+    # No parties / no dialog: there is no index to point at, so the member
+    # is left out rather than pointing at an entry that does not exist.
+    v = _vcon_with([], [])
+    v.add_tag("source", "sipnab")
+    att = v.find_attachment_by_purpose("tags")
+    assert "party" not in att
+    assert "dialog" not in att
+    assert att["mediatype"] == "application/json"
+    assert "start" in att
+
+
+def test_add_tag_without_attachments_member_creates_it():
+    v = Vcon({"uuid": "u", "vcon": "0.4.0", "created_at": "2026-10-11T00:00:00Z",
+              "parties": [{"name": "a"}]})
+    v.add_tag("source", "sipnab")
+    att = v.find_attachment_by_purpose("tags")
+    assert att["party"] == 0
+    assert "dialog" not in att
+
+
+def test_add_tag_existing_attachment_values_unchanged_missing_keys_added():
+    v = _vcon_with([{"name": "a"}, {"name": "b"}, {"name": "c"}], [{"type": "text"}])
+    v.vcon_dict["attachments"].append(
+        {"purpose": "tags", "party": 2, "start": "2026-01-01T00:00:00Z",
+         "body": json.dumps(["old:1"]), "encoding": "json"}
+    )
+    v.add_tag("new", "2")
+    att = v.find_attachment_by_purpose("tags")
+    assert att["party"] == 2
+    assert att["start"] == "2026-01-01T00:00:00Z"
+    assert att["dialog"] == 0
+    assert att["mediatype"] == "application/json"
+    assert json.loads(att["body"]) == ["old:1", "new:2"]
