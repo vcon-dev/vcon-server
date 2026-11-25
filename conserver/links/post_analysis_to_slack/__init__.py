@@ -65,7 +65,7 @@ def get_dealer(vcon):
 
 def get_summary(vcon, index):
     for a in vcon.analysis:
-        if a["dialog"] == index and a["type"] == "summary":
+        if a.get("dialog") == index and a["type"] == "summary":
             return a
     return None
 
@@ -146,7 +146,7 @@ def run(vcon_id, link_name, opts=default_options):
         url = build_details_url(opts["url"], vcon.uuid)
         team_name = get_team(vcon)
         dealer_name = get_dealer(vcon)
-        summary = get_summary(vcon, a["dialog"])
+        summary = get_summary(vcon, a.get("dialog"))
         # The summary body is posted as Slack message text, which must be a
         # string. It's normally already one (encoding "none"/legacy -02
         # stringified "json"); a raw dict/list body (spec-current -04

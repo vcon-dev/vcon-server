@@ -149,6 +149,7 @@ metrics:
     conserver.link.jq.filter_errors: Errors applying the `jq_link` filter.
     conserver.link.jq.string_body_array_retries: Filter retries with string-only body arrays after a type error.
     conserver.link.jq.vcon_filtered_out: vCons the `jq_link` filter stopped.
+    conserver.link.migrate_core_05.count: Runs of the `migrate_core_05` link. Attribute is `outcome`, which is `migrated`, `already_0_5_0` or `error`.
     conserver.link.openai.analysis_failures: Failed analysis calls in the `analyze`, `analyze_and_label` and `analyze_vcon` links.
     conserver.link.openai.analysis_time: Analysis call time in seconds in the `analyze`, `analyze_and_label` and `analyze_vcon` links.
     conserver.link.openai.engagement_analysis_failures: Failed `detect_engagement` analysis calls.

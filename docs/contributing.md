@@ -118,7 +118,7 @@ Follow these rules:
 - Take every claim from the code. Old docs drift.
 - Never hand edit a generated page: [environment](reference/environment.md), [ports](reference/ports.md), [API routes](reference/api-routes.md) and [metrics](reference/metrics.md). Edit the code, or `scripts/docs/descriptions.yml` for the prose, then rerun the check.
 - Change a diagram in its `.mmd` source and commit the SVG. See `docs/diagrams/README.md`.
-- Example vCons use `"vcon": "0.4.0"`.
+- Example vCons use `"vcon": "0.4.0"`, unless the example is about core-05 (`"0.5.0"`, Sessions and Events).
 - Link to reference pages. Do not copy them.
 
 ## Add a link, adapter or tracer

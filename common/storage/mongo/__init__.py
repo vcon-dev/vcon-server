@@ -69,8 +69,12 @@ def prepare_vcon_for_mongo(vcon: Vcon) -> Dict[str, Any]:
     clean_vcon = vcon.to_dict()
     clean_vcon["_id"] = vcon.uuid
     clean_vcon["created_at"] = convert_date_to_mongo_date(clean_vcon["created_at"])
-    for dialog in clean_vcon["dialog"]:
-        dialog["start"] = convert_date_to_mongo_date(dialog["start"])
+    # Dialog and Session (core-05) starts become dates so they can be queried
+    # by range. A core-05 placeholder Dialog ({}) has no start.
+    for section in ("dialog", "sessions"):
+        for entry in clean_vcon.get(section) or []:
+            if isinstance(entry, dict) and isinstance(entry.get("start"), str):
+                entry["start"] = convert_date_to_mongo_date(entry["start"])
     return clean_vcon
 
 

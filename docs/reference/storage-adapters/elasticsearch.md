@@ -1,6 +1,6 @@
 # Elasticsearch storage adapter
 
-Indexes the parts of a vCon as separate documents. Parties, attachments, analysis and dialog each go to their own indices. The adapter does not store the vCon as one document and cannot read it back.
+Indexes the parts of a vCon as separate documents. Parties, attachments, analysis, dialog and, on a core-05 vCon, sessions each go to their own indices. The adapter does not store the vCon as one document and cannot read it back.
 
 Module: `storage.elasticsearch`. Needs `elasticsearch`, from the `storage` dependency group. The group pins it below version 9.
 
@@ -54,11 +54,12 @@ storages:
 | Party | `vcon_parties_<role>`, or `vcon_parties` when the party has no role | `<uuid>_<index>` |
 | Attachment | `vcon_attachments_<type or purpose, lowercased>`, or `..._unknown` | `<uuid>_<index>` |
 | Analysis | `vcon_analysis_<type>` | `<uuid>_<index>` |
-| Dialog | `vcon_dialog` | `<uuid>_<index>` |
+| Dialog | `vcon_dialog` | `<uuid>_<index>`. A core-05 placeholder Dialog `{}` is skipped |
+| Session | `vcon_sessions` | `<uuid>_<index>` |
 
-Each index name starts with `index_prefix`. Every document also gets `vcon_id` and `started_at`, the `start` of the first dialog. When the vCon has an attachment with purpose `tenant`, every document gets `tenant_id` from the `id` in its body. A JSON string body on an attachment or analysis entry is parsed before indexing.
+Each index name starts with `index_prefix`. Every document also gets `vcon_id` and `started_at`, the first `start` found on a dialog, or else on a session. When the vCon has an attachment with purpose `tenant`, every document gets `tenant_id` from the `id` in its body. A JSON string body on an attachment or analysis entry is parsed before indexing.
 
-A vCon with an empty dialog list is skipped without an error.
+A vCon with no dialog and no session is skipped without an error.
 
 ## Read a vCon
 

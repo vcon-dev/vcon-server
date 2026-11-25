@@ -16,6 +16,30 @@ UUID8_DOMAIN_NAME = os.getenv("UUID8_DOMAIN_NAME", "strolid.com")
 
 _logger = logging.getLogger(__name__)
 
+#: ``vcon`` syntax values. 0.4.0 is draft-ietf-vcon-vcon-core-04, 0.5.0 is core-05.
+SYNTAX_0_4_0 = "0.4.0"
+SYNTAX_0_5_0 = "0.5.0"
+
+#: Top-level parameters that exist only in 0.5.0 (vcon-lib ``migration._V050_ONLY_KEYS``).
+CORE_05_ONLY_KEYS = ("sessions", "events", "redacted_from", "amended_from", "redacted_strings")
+
+
+def is_core_05(vcon_dict) -> bool:
+    """True when ``vcon_dict`` is a core-05 (syntax 0.5.0) vCon.
+
+    A declared ``vcon`` of ``0.5.0`` or ``0.4.0`` decides it. With no ``vcon``
+    (optional in 0.5.0) or a legacy value such as ``0.0.1`` (an egress copy
+    read back from storage), a 0.5.0-only top-level parameter marks it 0.5.0.
+    """
+    if not isinstance(vcon_dict, dict):
+        return False
+    version = vcon_dict.get("vcon")
+    if version == SYNTAX_0_5_0:
+        return True
+    if version == SYNTAX_0_4_0:
+        return False
+    return any(key in vcon_dict for key in CORE_05_ONLY_KEYS)
+
 
 class Vcon:
     def __init__(self, vcon_dict={}):
@@ -121,6 +145,56 @@ class Vcon:
             return None
         return tag.split(":", 1)[1]
 
+    @property
+    def is_core_05(self) -> bool:
+        """True when this vCon is core-05 (syntax 0.5.0). See :func:`is_core_05`."""
+        return is_core_05(self.vcon_dict)
+
+    def whole_vcon_scope(self) -> dict:
+        """The scope for an attachment that describes the whole vCon, such as tags.
+
+        Every attachment needs ``dialog`` or ``session`` (core-05 4.6; core-04
+        already required ``dialog``).
+
+        - 0.5.0: every Session, as vcon-lib's ``add_tag`` does. A vCon with no
+          Session gets an empty placeholder Session (allowed by core-05 4.2),
+          again as vcon-lib does.
+        - 0.4.0: ``dialog: 0``, the vCon-level scope in the vCon spec kit. A
+          vCon with no Dialog gets no scope, since there is nothing to point
+          at; the core-05 migration scopes it later.
+        """
+        if self.is_core_05:
+            sessions = self.vcon_dict.setdefault("sessions", [])
+            if not sessions:
+                sessions.append({})
+                _logger.warning(
+                    "vCon %s has no Session; added an empty placeholder Session to scope a whole-vCon attachment",
+                    self.vcon_dict.get("uuid"),
+                )
+            return {"session": list(range(len(sessions)))}
+        if self.vcon_dict.get("dialog"):
+            return {"dialog": 0}
+        return {}
+
+    def complete_whole_vcon_attachment(self, attachment: dict) -> dict:
+        """Fill the required attachment fields that ``attachment`` lacks, in place.
+
+        For attachments the server writes about the whole vCon (``tags``).
+        Adds ``start`` (the vCon's ``created_at``), ``party`` 0 when the vCon
+        has a party, ``mediatype`` for a JSON body, and :meth:`whole_vcon_scope`
+        when it has neither ``dialog`` nor ``session``. Values already set are
+        kept.
+        """
+        if "start" not in attachment and self.vcon_dict.get("created_at"):
+            attachment["start"] = self.vcon_dict["created_at"]
+        if "party" not in attachment and self.vcon_dict.get("parties"):
+            attachment["party"] = 0
+        if "mediatype" not in attachment and attachment.get("encoding") == "json":
+            attachment["mediatype"] = "application/json"
+        if "dialog" not in attachment and "session" not in attachment:
+            attachment.update(self.whole_vcon_scope())
+        return attachment
+
     def add_tag(self, tag_name, tag_value):
         tags_attachment = self.find_attachment_by_purpose("tags")
         if tags_attachment is None:
@@ -129,9 +203,7 @@ class Vcon:
             tags_attachment = {"purpose": "tags"}
             self.vcon_dict["attachments"].append(tags_attachment)
         # Decode existing body so a prior add_tag (or a Redis round-trip
-        # via VconRedis._enforce_spec_on_write) round-trips cleanly. Write
-        # back as spec-correct ``encoding=json`` + stringified list, per
-        # draft-ietf-vcon-vcon-core-02 §2.3.2 (body is always a String).
+        # via VconRedis._enforce_spec_on_write) round-trips cleanly.
         tags = self.decoded_body(tags_attachment) or []
         if isinstance(tags, dict):
             # A producer wrote purpose="tags" with a dict body (e.g. the SIPREC
@@ -142,8 +214,14 @@ class Vcon:
         elif not isinstance(tags, list):
             tags = [tags]
         tags.append(f"{tag_name}:{tag_value}")
-        tags_attachment["body"] = json.dumps(tags)
+        if self.is_core_05:
+            # core-05: with encoding "json" the body is the JSON value itself.
+            tags_attachment["body"] = tags
+        else:
+            # 0.4.0 keeps the stringified list that existing consumers read.
+            tags_attachment["body"] = json.dumps(tags)
         tags_attachment["encoding"] = "json"
+        self.complete_whole_vcon_attachment(tags_attachment)
 
     def find_attachment_by_purpose(self, purpose):
         # IETF vCon spec 0.4.0 attachment lookup. Matches `purpose` first
@@ -174,7 +252,27 @@ class Vcon:
         )
         return self.find_attachment_by_purpose(type)
 
-    def add_attachment(self, *, body: Union[dict, list, str], type: str, encoding="none"):
+    def add_attachment(
+        self,
+        *,
+        body: Union[dict, list, str],
+        type: str,
+        encoding="none",
+        party: Optional[int] = None,
+        dialog: Optional[int] = None,
+        session: Optional[Union[int, list]] = None,
+        start: Optional[str] = None,
+        mediatype: Optional[str] = None,
+    ):
+        """Append an attachment whose purpose is ``type``.
+
+        ``party``, ``dialog``, ``session``, ``start`` and ``mediatype`` are
+        written when given. On a 0.5.0 vCon the entry uses ``purpose``, and with
+        neither ``dialog`` nor ``session`` it is scoped to the only Session when
+        there is exactly one (as vcon-lib does); otherwise it is left unscoped
+        with a warning rather than guessing. A 0.4.0 entry keeps the legacy
+        ``type`` key, which the write path renames to ``purpose``.
+        """
         if encoding not in ['json', 'none', 'base64url']:
             raise Exception("Invalid encoding")
 
@@ -197,11 +295,34 @@ class Vcon:
             except Exception as e:
                 raise Exception("Invalid base64url body: ", e)
 
-        self.vcon_dict["attachments"].append({
-            "type": type,
+        core_05 = self.is_core_05
+        attachment = {
+            ("purpose" if core_05 else "type"): type,
             "body": body,
             "encoding": encoding,
-        })
+        }
+        for key, value in (
+            ("mediatype", mediatype),
+            ("start", start),
+            ("party", party),
+            ("dialog", dialog),
+            ("session", session),
+        ):
+            if value is not None:
+                attachment[key] = value
+        if core_05 and dialog is None and session is None:
+            sessions = self.vcon_dict.get("sessions") or []
+            if len(sessions) == 1:
+                attachment["session"] = 0
+            else:
+                _logger.warning(
+                    "Attachment %r on 0.5.0 vCon %s has no dialog or session and the vCon has %d Sessions; "
+                    "pass dialog= or session=",
+                    type,
+                    self.vcon_dict.get("uuid"),
+                    len(sessions),
+                )
+        self.vcon_dict["attachments"].append(attachment)
 
     def find_analysis_by_type(self, type):  # TODO fix to search for specific dialog id if it's passed
         return next((a for a in self.vcon_dict["analysis"] if a["type"] == type), None)
@@ -290,6 +411,16 @@ class Vcon:
     @dialog.setter
     def dialog(self, value: list):
         self.vcon_dict["dialog"] = value
+
+    @property
+    def sessions(self) -> list:
+        """Session Objects (core-05). Empty on a 0.4.0 vCon."""
+        return self.vcon_dict.get("sessions", [])
+
+    @property
+    def events(self) -> list:
+        """Event Objects (core-05). Empty on a 0.4.0 vCon."""
+        return self.vcon_dict.get("events", [])
 
     @property
     def attachments(self) -> list:

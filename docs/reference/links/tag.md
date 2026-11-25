@@ -34,7 +34,12 @@ Returns the uuid, or `None` when the vCon is missing.
 
 Tags go in the `tags` attachment. `Vcon.add_tag` creates the attachment if needed and appends `name:value` to its list. Tags are not deduplicated.
 
-The attachment has `purpose: "tags"` and `encoding: "json"`. `add_tag` writes the list as a JSON string in `body`, and readers in this repo decode it. It does not set `start`, `party`, `dialog` or `mediatype`.
+The attachment has `purpose: "tags"`, `encoding: "json"` and `mediatype: "application/json"`. `add_tag` also sets `start` to the vCon's `created_at` and `party` to 0 when the vCon has a party, and gives the attachment a scope for the whole vCon. Values the attachment already has are kept.
+
+| vCon | Scope | `body` |
+|---|---|---|
+| `0.4.0` | `dialog: 0`. None when the vCon has no dialog | The list as a JSON string, which readers in this repo decode |
+| `0.5.0` | `session` listing every Session. A vCon with no Session first gets an empty placeholder Session, as vcon-lib's `add_tag` does | The list itself |
 
 ## Copy a configuration example
 

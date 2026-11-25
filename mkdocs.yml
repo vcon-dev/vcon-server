@@ -103,6 +103,7 @@ nav:
       - hugging_face_whisper: reference/links/huggingface-whisper.md
       - hugging_llm_link: reference/links/hugging-llm.md
       - jq_link: reference/links/jq.md
+      - migrate_core_05: reference/links/migrate-core-05.md
       - openai_transcribe: reference/links/openai-transcribe.md
       - post_analysis_to_slack: reference/links/slack.md
       - sampler: reference/links/sampler.md

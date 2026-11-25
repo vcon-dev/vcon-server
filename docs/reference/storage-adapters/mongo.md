@@ -39,7 +39,7 @@ The stored document is the vCon with these changes:
 
 - `_id` is added.
 - Top-level `created_at` becomes a BSON date.
-- `start` on each dialog becomes a BSON date.
+- `start` on each dialog and each session becomes a BSON date. A dialog or session with no `start`, such as a core-05 placeholder Dialog `{}`, is left as it is.
 
 Attachment and analysis bodies stay as they are. The adapter does not apply `EGRESS_FORMAT_VERSION`.
 
@@ -57,7 +57,7 @@ The adapter has no `delete`. A document stays in MongoDB after `DELETE /vcon/{uu
 
 ## Handle a failed write
 
-Any exception raises, so the server moves the vCon to the [storage DLQ](index.md#handle-a-failed-write). That covers a vCon missing from Redis, a missing `created_at`, a dialog with no `start`, and a date that will not parse. The adapter sets no retry of its own.
+Any exception raises, so the server moves the vCon to the [storage DLQ](index.md#handle-a-failed-write). That covers a vCon missing from Redis, a missing `created_at` and a date that will not parse. The adapter sets no retry of its own.
 
 A repeated `save` is safe, because it upserts on `_id`.
 

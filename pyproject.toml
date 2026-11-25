@@ -28,10 +28,11 @@ dependencies = [
     "python-dotenv>=1.0.1",
     "python-json-logger==2.0.4",
     "python-dateutil>=2.8.2",
-    # Canonical vCon construction/serialization library.
-    # 0.9.2 emits the `vcon: "0.4.0"` syntax param and drops empty
-    # `group`/`redacted` defaults — see vcon-speckit non-negotiables.
-    "vcon>=0.9.2",
+    # vCon reference library (vcon-lib). 1.0.6 implements draft-ietf-vcon-vcon-core-05
+    # (syntax 0.5.0, Sessions and Events) and provides migrate_0_4_0_to_0_5_0, which the
+    # migrate_core_05 link runs. common/vcon.py shadows the package name, so load it
+    # through lib.vcon_lib.
+    "vcon>=1.0.6",
 ]
 
 [dependency-groups]
@@ -130,5 +131,6 @@ show_missing = true
 skip_covered = true
 
 [tool.uv]
-# vcon 0.9.2 requires the PyPI package `ffmpeg`, which is empty and breaks ffmpeg-python.
+# vcon 0.9.2 required the PyPI package `ffmpeg`, which is empty and breaks ffmpeg-python.
+# vcon 1.0.6 does not; the override stays so no other dependency brings it back.
 override-dependencies = ["ffmpeg ; sys_platform == 'never'"]

@@ -2,8 +2,9 @@ from datetime import datetime
 from typing import Any, Optional
 from config import Configuration
 from lib.logging_utils import init_logger
+from lib import vcon_lib
 from lib.metrics import increment_counter
-from lib.vcon_compat import normalize_legacy_fields
+from lib.vcon_compat import drop_null_fields, normalize_legacy_fields
 from redis_mgr import redis, json_set, json_get, json_set_async
 from settings import (
     VCON_REDIS_EXPIRY,
@@ -73,13 +74,16 @@ class VconRedis:
         # Rename legacy field names before the rest of the enforcement
         # so subsequent loops operate on spec-named entries.
         normalize_legacy_fields(vcon_dict)
-        # draft-ietf-vcon-vcon-core-02 §4.1.1 — syntax param. The renames above
-        # bring field names up to the current spec, so stamp the matching
-        # version unconditionally. A missing value, or a stale legacy value
-        # (e.g. "0.0.1" from a legacy producer or an egress-converted storage
-        # payload loaded back on a Redis miss), would otherwise misdescribe the
-        # now-canonical data.
-        vcon_dict["vcon"] = "0.4.0"
+        if vcon.is_core_05(vcon_dict):
+            cls._enforce_core_05(vcon_dict)
+        else:
+            # draft-ietf-vcon-vcon-core-02 §4.1.1 — syntax param. The renames
+            # above bring field names up to core-04, so stamp the matching
+            # version. A missing value, or a stale legacy value (e.g. "0.0.1"
+            # from a legacy producer or an egress-converted storage payload
+            # loaded back on a Redis miss), would otherwise misdescribe the
+            # now-canonical data. A 0.5.0 vCon is never stamped back to 0.4.0.
+            vcon_dict["vcon"] = vcon.SYNTAX_0_4_0
         # speckit: ``group`` is reserved and must not be emitted empty.
         if vcon_dict.get("group") == []:
             vcon_dict.pop("group", None)
@@ -94,6 +98,40 @@ class VconRedis:
         for entry in vcon_dict.get("attachments", []) or []:
             cls._normalize_json_body_encoding(entry)
         return vcon_dict
+
+    @staticmethod
+    def _enforce_core_05(vcon_dict: dict) -> None:
+        """Write-path pass for a 0.5.0 vCon.
+
+        - Keeps ``vcon: "0.5.0"``. The parameter is optional in core-05 but
+          writers emit it (vcon-lib AMB-12).
+        - Drops null fields at the top level and in parties and dialogs
+          (:func:`lib.vcon_compat.drop_null_fields`). No vCon parameter takes
+          null, and the API model writes them for absent fields.
+        - Drops the 0.4.0 top-level keys ``redacted``, ``amended`` and
+          ``appended`` when they are empty or null. The API model adds them as
+          defaults; core-05 names them ``redacted_from`` and ``amended_from``.
+          A populated one is left for a person to look at.
+        - Adds to ``extensions`` every extension in use that it does not list
+          yet (core-05 4.1.3), so a link that adds a ``wtf_transcription``
+          analysis or a ``lawful_basis`` attachment keeps the list true.
+          Existing names are kept, including ones vcon-lib does not recognize.
+        """
+        vcon_dict["vcon"] = vcon.SYNTAX_0_5_0
+        drop_null_fields(vcon_dict)
+        for key in ("redacted", "amended", "appended"):
+            if key in vcon_dict and vcon_dict[key] in (None, {}):
+                vcon_dict.pop(key)
+        try:
+            in_use = vcon_lib.extensions_in_use(vcon_dict)
+        except Exception as e:  # vcon-lib missing or broken: write the vCon anyway
+            logger.warning("Could not update extensions on vCon %s: %s", vcon_dict.get("uuid"), e)
+            return
+        listed = vcon_dict.get("extensions")
+        listed = list(listed) if isinstance(listed, list) else []
+        missing = sorted(in_use - set(listed))
+        if missing:
+            vcon_dict["extensions"] = listed + missing
 
     def store_vcon(self, vCon: vcon.Vcon, ttl: Optional[int] = None) -> None:
         """Stores the vcon into redis with optional TTL.

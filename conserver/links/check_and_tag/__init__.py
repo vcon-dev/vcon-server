@@ -45,7 +45,7 @@ default_options = {
 
 def get_analysis_for_type(vcon, index, analysis_type):
     for a in vcon.analysis:
-        if a["dialog"] == index and a["type"] == analysis_type:
+        if a.get("dialog") == index and a["type"] == analysis_type:
             return a
     return None
 

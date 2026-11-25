@@ -42,6 +42,7 @@ The path holds the repo root, `common`, `conserver` and `api` (`pytest.ini`, `do
 - Links live in `conserver/links`, not `server/links`, and load as `links.<name>`.
 - Vendor transcribe modules are deprecated. Use `links.transcribe`.
 - Redis is plain Redis. RedisJSON and Redis Stack appear only in the migration path.
+- To call vcon-lib itself (the `vcon` package on PyPI), use `lib.vcon_lib`. It loads the package around the `common/vcon.py` shadow and exposes `migrate_0_4_0_to_0_5_0`, `extensions_in_use` and `validate`.
 
 ## Consent boundary
 
@@ -49,6 +50,7 @@ Active consent management is outside this repo. The server carries and preserves
 
 ## Rules
 
-- Example vCons use `"vcon": "0.4.0"`.
+- Example vCons use `"vcon": "0.4.0"`, unless the example is about core-05 (`"0.5.0"`, Sessions and Events).
+- The server reads and writes both `0.4.0` and `0.5.0`. Use `vcon.is_core_05()` to branch, and never stamp a `0.5.0` vCon back to `0.4.0`.
 - Keep personal and company names out of issues, commits and pull requests.
 - There is no product version. `pyproject.toml` holds a placeholder.
