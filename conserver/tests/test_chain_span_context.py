@@ -13,6 +13,7 @@ attachment: nothing here reads or depends on one.
 
 import gc
 import logging
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from unittest.mock import MagicMock, call, patch
@@ -123,7 +124,14 @@ def worker():
         patch("main.retrieve_context", return_value=None),
         patch("main.Storage", storage),
     ):
-        yield SimpleNamespace(main=main, spans=exporter, queue=queue, storage=storage, correlation=correlation)
+        yield SimpleNamespace(
+            main=main,
+            spans=exporter,
+            queue=queue,
+            storage=storage,
+            correlation=correlation,
+            failing_module=failing_module,
+        )
     provider.shutdown()
 
 
@@ -177,11 +185,69 @@ def test_failed_chain_span_is_error_with_the_exception_recorded(worker):
     assert exceptions[0].attributes["exception.message"] == "a link that raises"
 
 
-def test_parallel_storage_spans_nest_under_the_chain_span(worker):
-    chain = {**PASSING_CHAIN, "storages": ["store_a", "store_b"]}
-    with patch("main.is_parallel_storage_enabled", return_value=True):
+@pytest.mark.parametrize("interrupt", [KeyboardInterrupt, SystemExit])
+def test_interrupt_from_a_link_still_ends_and_detaches_the_chain_span_on_its_way_out(worker, interrupt):
+    worker.failing_module.run.side_effect = interrupt()
+
+    def run():
+        try:
+            _fail(worker)
+        except interrupt:
+            # Look while the exception is still alive. Dropping it can free an abandoned span and
+            # close it by accident, which would hide a missing exit.
+            return trace.get_current_span(), [s.name for s in worker.spans.get_finished_spans()]
+        pytest.fail(f"{interrupt.__name__} did not reach the caller")
+
+    current, finished_when_caught = _in_one_worker_thread(run)
+
+    assert (
+        not current.get_span_context().is_valid
+    ), f"span {getattr(current, 'name', current)!r} is still current in the worker thread"
+    assert (
+        "vcon_processing.failing_chain" in finished_when_caught
+    ), f"chain span not ended when {interrupt.__name__} reached the caller; finished: {finished_when_caught}"
+
+
+def test_egress_context_is_taken_inside_the_chain_span(worker):
+    chain = {**PASSING_CHAIN, "egress_lists": ["next_ingress"]}
+    with patch("main.store_context_sync") as store_context:
         _in_one_worker_thread(lambda: _pass(worker, chain))
 
+    [chain_span] = _finished(worker.spans, "vcon_processing.passing_chain")
+    store_context.assert_called_once()
+    _redis, egress_list, vcon_id, context = store_context.call_args.args
+    assert (egress_list, vcon_id) == ("next_ingress", NEXT_UUID)
+    assert context["trace_id"] == format(chain_span.context.trace_id, "032x")
+    assert context["span_id"] == format(chain_span.context.span_id, "016x")
+    worker.queue.enqueue.assert_called_once_with("next_ingress", NEXT_UUID)
+
+
+def test_parallel_storage_spans_nest_under_the_chain_span(worker):
+    chain = {**PASSING_CHAIN, "storages": ["store_a", "store_b"]}
+    # Each write waits for the other, so both are in flight at once and run on two pool threads.
+    # Without the wait the first write usually finishes before the second is submitted and the pool reuses
+    # one thread for both.
+    both_in_flight = threading.Barrier(2, timeout=5)
+    write_threads = {}
+
+    def open_backend(name):
+        def save(vcon_id):
+            write_threads[name] = threading.current_thread().name
+            both_in_flight.wait()
+
+        return SimpleNamespace(save=save)
+
+    worker.storage.side_effect = open_backend
+
+    def run():
+        with patch("main.is_parallel_storage_enabled", return_value=True):
+            _pass(worker, chain)
+        return threading.current_thread().name
+
+    chain_thread = _in_one_worker_thread(run)
+
+    assert len(set(write_threads.values())) == 2, f"writes ran on {write_threads}"
+    assert chain_thread not in write_threads.values()
     [chain_span] = _finished(worker.spans, "vcon_processing.passing_chain")
     storage_spans = [s for s in worker.spans.get_finished_spans() if s.name.startswith("storage.")]
     assert sorted(s.name for s in storage_spans) == ["storage.store_a", "storage.store_b"]
