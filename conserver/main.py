@@ -8,6 +8,7 @@ Supports multi-worker mode for parallel vCon processing and concurrent storage
 operations for improved throughput with I/O-bound workloads.
 """
 
+import contextvars
 import importlib
 import logging
 import multiprocessing
@@ -228,7 +229,6 @@ class VconChainRequest:
         self.chain_details = chain_details
         self.context = context
         self._span = None
-        self._span_context_manager = None
         self._correlation_set = False
 
     def process(self) -> None:
@@ -242,9 +242,20 @@ class VconChainRequest:
         storage.* spans for this vcon nest under one trace. A span
         link to the producer's trace is attached when self.context
         carries one; otherwise the span is created without a link.
+
+        The span is ended and detached however the chain finishes. When a
+        link raises, the span records the exception and takes status ERROR,
+        and the exception goes on to the caller, which moves the vCon to the
+        DLQ. Left open, the span would stay current in this worker thread and
+        parent every chain the thread runs after it.
         """
-        self._span_context_manager = self._create_span_from_context()
-        self._span = self._span_context_manager.__enter__()
+        with self._create_span_from_context() as span:
+            self._span = span
+            self._run_chain()
+            span.set_status(Status(StatusCode.OK))
+
+    def _run_chain(self) -> None:
+        """Run the links, then egress and storage, inside the span ``process`` holds open."""
         vcon_started = time.time()
         logger.debug(
             "Started processing vCon %s with chain %s",
@@ -287,15 +298,6 @@ class VconChainRequest:
         chain_attrs = {"chain.name": self.chain_details["name"]}
         record_histogram("conserver.main_loop.vcon_processing_time", vcon_processing_time, attributes=chain_attrs)
         increment_counter("conserver.main_loop.count_vcons_processed", attributes=chain_attrs)
-        
-        # End the vcon_processing span we opened at the top of run().
-        try:
-            current_span = trace.get_current_span()
-            if current_span:
-                current_span.set_status(Status(StatusCode.OK))
-            self._span_context_manager.__exit__(None, None, None)
-        except Exception as e:
-            logger.debug(f"Failed to end span: {e}")
 
     def _set_correlation_attributes(self, vcon_dict) -> None:
         """Put ``tenant.id`` and ``call.session_id`` on the chain span.
@@ -492,9 +494,11 @@ class VconChainRequest:
         )
         
         with ThreadPoolExecutor(max_workers=len(storage_backends)) as executor:
-            # Submit all storage operations concurrently
+            # Submit all storage operations concurrently. Pool threads start with an
+            # empty context, so each write runs in its own copy of this thread's
+            # context, which carries the chain span for its storage span to nest under.
             future_to_storage = {
-                executor.submit(self._process_storage, storage_name): storage_name
+                executor.submit(contextvars.copy_context().run, self._process_storage, storage_name): storage_name
                 for storage_name in storage_backends
             }
             
