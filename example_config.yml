@@ -177,12 +177,10 @@ chains:
     egress_lists:
     - test_output
     enabled: 1
-  # Example chain using custom links with dynamic installation
+  # Example chain using a link from a package installed in the image
   custom_chain:
     links:
-    - custom_pypi_link
-    - custom_github_link
-    - requests_link
+    - custom_package_link
     ingress_lists:
     - custom_test_list
     storages:

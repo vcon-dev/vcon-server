@@ -118,12 +118,12 @@ _pip_name_warned: set[tuple[str, str]] = set()
 def load_module(section: str, entry_name: str, module_name: str, pip_name: Optional[str] = None) -> object:
     """Return the module a config entry names, importing it on first use.
 
-    The conserver never installs packages at run time. A module that is not
-    already importable fails here with one error line naming the module and the
-    config entry, and the ``ModuleNotFoundError`` propagates: for a link the vCon
-    goes to the dead letter queue, and for an ``imports`` entry the worker stops.
+    The conserver never installs packages at run time. A module that cannot be
+    imported fails here with one error line naming the module and the config
+    entry, and the ``ImportError`` propagates: for a link the vCon goes to the
+    dead letter queue, and for an ``imports`` entry the worker stops.
     ``pip_name`` is accepted so older configurations still load, but it is only
-    logged, once per entry.
+    logged, once per entry, when the entry is first used.
 
     Args:
         section: The config section that holds the entry: ``links``, ``tracers`` or ``imports``
@@ -135,7 +135,8 @@ def load_module(section: str, entry_name: str, module_name: str, pip_name: Optio
         The imported module
 
     Raises:
-        ModuleNotFoundError: If the module, or a module it imports, is not installed
+        ImportError: If the module cannot be imported. ``ModuleNotFoundError`` when it,
+            or a module it imports, is not installed
     """
     if pip_name is not None and (section, entry_name) not in _pip_name_warned:
         _pip_name_warned.add((section, entry_name))
@@ -150,9 +151,17 @@ def load_module(section: str, entry_name: str, module_name: str, pip_name: Optio
     logger.debug("Importing module %s for %s entry %s", module_name, section, entry_name)
     try:
         module = importlib.import_module(module_name)
-    except ModuleNotFoundError as e:
-        missing = e.name
-        if missing and missing != module_name and not module_name.startswith(missing + "."):
+    except ImportError as e:
+        missing = e.name if isinstance(e, ModuleNotFoundError) else None
+        if missing and (missing == module_name or module_name.startswith(missing + ".")):
+            logger.error(
+                "Module %s, named by %s entry %s, is not installed. The conserver does not install packages "
+                "at run time: install it in the image or put it on the PYTHONPATH",
+                module_name,
+                section,
+                entry_name,
+            )
+        elif missing:
             logger.error(
                 "Module %s, named by %s entry %s, cannot be imported: it needs %s, which is not installed",
                 module_name,
@@ -162,11 +171,11 @@ def load_module(section: str, entry_name: str, module_name: str, pip_name: Optio
             )
         else:
             logger.error(
-                "Module %s, named by %s entry %s, is not installed. The conserver does not install packages "
-                "at run time: install it in the image or put it on the PYTHONPATH",
+                "Module %s, named by %s entry %s, cannot be imported: %s",
                 module_name,
                 section,
                 entry_name,
+                e,
             )
         raise
     imported_modules[module_name] = module
@@ -182,14 +191,16 @@ def load_imports(imports: Dict[str, object], worker_name: str) -> None:
     for import_name, import_config in imports.items():
         if isinstance(import_config, str):
             module_name, pip_name = import_config, None
-        else:
+        elif isinstance(import_config, dict):
             module_name, pip_name = import_config.get("module"), import_config.get("pip_name")
+        else:
+            module_name, pip_name = None, None
         if not module_name:
             logger.error("[%s] imports entry %s names no module", worker_name, import_name)
             raise ValueError(f"imports entry {import_name} names no module")
         try:
             load_module("imports", import_name, module_name, pip_name)
-        except ModuleNotFoundError:
+        except ImportError:
             # load_module has logged it, naming the module and the entry
             raise
         except Exception as e:
