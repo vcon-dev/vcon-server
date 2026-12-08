@@ -2,9 +2,9 @@
 
 The conserver used to run ``pip install`` for a link, tracer or ``imports`` module it could not
 import. It now imports only what is already in the environment. These tests cover the missing
-module, a missing dependency inside a module that is present, the ignored ``pip_name`` key, a link
-whose module is missing (the vCon goes to the dead letter queue) and an ``imports`` entry whose module
-is missing (the worker stops).
+module, a missing dependency inside a module that is present, other import errors, the ignored
+``pip_name`` key, a link whose module is missing (the vCon goes to the dead letter queue), a tracer
+whose module is missing, and an ``imports`` entry whose module is missing (the worker stops).
 
 Every test patches ``subprocess.Popen``, which every ``subprocess`` helper goes through, so any
 attempt to start ``pip`` fails the test. The vCon fixture is minimal and carries no lawful_basis
@@ -113,6 +113,33 @@ def test_missing_dependency_names_the_dependency_and_the_entry(main, records, tm
     main.popen.assert_not_called()
 
 
+def test_nameless_module_not_found_error_keeps_the_modules_own_message(main, records, tmp_path, monkeypatch):
+    (tmp_path / "conserver_test_link_with_nameless_error.py").write_text(
+        'raise ModuleNotFoundError("install the optional extra to use this link")\n'
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    with pytest.raises(ModuleNotFoundError):
+        main.load_module("links", "nameless_link", "conserver_test_link_with_nameless_error")
+
+    [error] = _at(records, logging.ERROR)
+    assert "links entry nameless_link, cannot be imported: install the optional extra to use this link" in error
+    main.popen.assert_not_called()
+
+
+def test_other_import_error_names_the_module_and_the_entry(main, records, tmp_path, monkeypatch):
+    (tmp_path / "conserver_test_link_with_bad_name.py").write_text("from json import no_such_name\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    with pytest.raises(ImportError):
+        main.load_module("links", "bad_name_link", "conserver_test_link_with_bad_name")
+
+    [error] = _at(records, logging.ERROR)
+    assert "Module conserver_test_link_with_bad_name, named by links entry bad_name_link, cannot be imported" in error
+    assert "no_such_name" in error
+    main.popen.assert_not_called()
+
+
 def test_pip_name_is_ignored_and_warned_once_per_entry(main, records):
     import json
 
@@ -120,11 +147,16 @@ def test_pip_name_is_ignored_and_warned_once_per_entry(main, records):
         assert main.load_module("links", "first", "json", "json-but-from-an-index==9.9") is json
     assert main.load_module("links", "second", "json", "json-but-from-an-index==9.9") is json
     assert main.load_module("links", "third", "json") is json
+    assert main.load_module("tracers", "first", "json", "json-but-from-an-index==9.9") is json
+    main.load_imports({"first": {"module": "json", "pip_name": "json-but-from-an-index==9.9"}}, "Worker-1")
+    main.load_imports({"first": {"module": "json", "pip_name": "json-but-from-an-index==9.9"}}, "Worker-1")
 
     warnings = _at(records, logging.WARNING)
-    assert len(warnings) == 2, warnings
+    assert len(warnings) == 4, warnings
     assert "links entry first sets pip_name json-but-from-an-index==9.9, which is ignored" in warnings[0]
     assert "links entry second" in warnings[1]
+    assert "tracers entry first" in warnings[2]
+    assert "imports entry first" in warnings[3]
     main.popen.assert_not_called()
 
 
@@ -151,10 +183,13 @@ def test_missing_imports_module_stops_the_worker_with_one_error_line(main, recor
     main.popen.assert_not_called()
 
 
-def test_imports_entry_without_a_module_stops_the_worker(main, records):
+@pytest.mark.parametrize("entry", [{"pip_name": "some-package"}, None, ["json"]])
+def test_imports_entry_without_a_module_stops_the_worker(main, records, entry):
     with pytest.raises(ValueError, match="imports entry broken names no module"):
-        main.load_imports({"broken": {"pip_name": "some-package"}}, "Worker-1")
+        main.load_imports({"broken": entry}, "Worker-1")
 
+    [error] = _at(records, logging.ERROR)
+    assert "imports entry broken names no module" in error
     main.popen.assert_not_called()
 
 
@@ -186,9 +221,30 @@ def test_link_with_a_missing_module_sends_the_vcon_to_the_dlq(main, records):
     main.popen.assert_not_called()
 
 
+@pytest.mark.parametrize("dlq_vcon_on_error", [False, True])
+def test_tracer_with_a_missing_module_follows_the_tracer_error_path(main, records, dlq_vcon_on_error):
+    config = {"tracers": {"missing_tracer": {"module": MISSING, "options": {"dlq_vcon_on_error": dlq_vcon_on_error}}}}
+    request = main.VconChainRequest({"name": "tracer_chain", "links": ["a_link"]}, VCON_UUID)
+
+    with patch.object(main, "config", config):
+        if dlq_vcon_on_error:
+            with pytest.raises(ModuleNotFoundError):
+                request._process_tracers(VCON_UUID, VCON_UUID, ["a_link"], 0)
+        else:
+            request._process_tracers(VCON_UUID, VCON_UUID, ["a_link"], 0)
+
+    module_errors = [m for m in _at(records, logging.ERROR) if m.startswith(f"Module {MISSING}")]
+    assert len(module_errors) == 1, module_errors
+    assert "tracers entry missing_tracer" in module_errors[0]
+    main.popen.assert_not_called()
+
+
 def test_main_has_no_installer_left():
     """The decision is that the conserver never installs at run time. Guard against the code coming back."""
+    import inspect
+    import re
+
     import main
 
     assert not hasattr(main, "import_or_install")
-    assert not hasattr(main, "subprocess")
+    assert not re.search(r"\bpip\b", inspect.getsource(main)), "conserver/main.py mentions pip"

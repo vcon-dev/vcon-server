@@ -43,7 +43,7 @@ The published images keep `pip` in `/opt/venv` for this.
 
 ## Mount a module on the path
 
-A package directory in a folder on the worker's `PYTHONPATH` imports by name, with no install. The conserver image sets `PYTHONPATH` to `/app/:/app/common/:/app/conserver/`, and the Compose file mounts the repo at `/app`. A directory `my_link/` with an `__init__.py` at the repo root therefore loads as `module: my_link`.
+A package directory in a folder on the worker's `PYTHONPATH` imports by name, with no install. The images put `/app/` first on `PYTHONPATH`, and the Compose file mounts the repo at `/app`. A directory `my_link/` with an `__init__.py` at the repo root therefore loads as `module: my_link`.
 
 Mounted code is not versioned with the image, so record which commit of it each deployment runs.
 
@@ -51,7 +51,7 @@ Mounted code is not versioned with the image, so record which commit of it each 
 
 1. The conserver imports `module` the first time an entry needs it: at worker startup for `imports`, and when a vCon reaches it for a link or tracer.
 2. It keeps the module for the life of the process. Each worker process does this for itself.
-3. If the module, or a module it imports, is not installed, the worker logs one error line that names the module and the config entry, and installs nothing.
+3. If the import fails, the worker logs one error line that names the module and the config entry, and installs nothing. When a module the entry's module imports is missing, the line names that one. For any other import error, it gives the error's own message.
 
 ```text
 Module custom_link_package.main, named by links entry packaged_link, is not installed. The conserver does not install packages at run time: install it in the image or put it on the PYTHONPATH
@@ -60,7 +60,7 @@ Module custom_link_package.main, named by links entry packaged_link, cannot be i
 
 | Entry | Effect of a missing module |
 |---|---|
-| `imports` | The worker stops at startup |
+| `imports` | The worker exits at startup. A single worker takes the conserver process with it. With `CONSERVER_WORKERS` above 1, the main process restarts the worker every 5 seconds, and it fails and logs the line again each time |
 | Link | The vCon moves to the dead letter queue, as does every later vCon that reaches the link, until the module is installed |
 | Tracer | The same as any tracer error. See [Handle a tracer failure](creating-tracers.md#handle-a-tracer-failure) |
 
@@ -68,7 +68,7 @@ A typo in `module`, or a private package left out of the image, therefore fails 
 
 ## Remove `pip_name` from older configurations
 
-Earlier versions ran `pip install` for a missing module, using the entry's `pip_name` or the module name. That key is now ignored. A configuration that still has it loads, and each worker logs one warning per entry:
+Earlier versions ran `pip install` for a missing module, using the entry's `pip_name` or the module name. That key is now ignored. A configuration that still has it loads, and each worker logs one warning per entry, the first time it uses the entry:
 
 ```text
 links entry packaged_link sets pip_name custom-link-package==1.2.3, which is ignored: the conserver does not install packages at run time
