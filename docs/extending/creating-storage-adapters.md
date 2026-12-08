@@ -111,7 +111,7 @@ chains:
       - default
 ```
 
-The server imports the module by name and does not read `pip_name` for storages, so an adapter's package must already be installed. Add it to the `storage` group in `pyproject.toml` and run `uv lock`. If it is heavy, give it its own group, as `storage-milvus` does.
+The server imports the module by name and never installs packages, so an adapter's package must already be installed. Add it to the `storage` group in `pyproject.toml` and run `uv lock`. If it is heavy, give it its own group, as `storage-milvus` does.
 
 ## Handle a failed write
 

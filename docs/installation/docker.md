@@ -77,7 +77,7 @@ chains:
       - default
 ```
 
-`example_config.yml` is a catalogue of syntax, not a working configuration. Its `imports` section names packages that do not exist, so a worker that loads it fails at startup. Copy from it, but do not run it as it stands.
+`example_config.yml` is a catalogue of syntax, not a working configuration. Its `imports` section names modules that do not exist, so a worker that loads it fails at startup. Copy from it, but do not run it as it stands.
 
 See [YAML configuration](../configuration/yaml-configuration.md) to build your own.
 
@@ -224,7 +224,7 @@ docker compose logs conserver --tail=100
 | `FileNotFoundError: server/logging_dev.conf` | `LOGGING_CONFIG_FILE` still holds the sample value | [Set the environment](#set-the-environment) |
 | `FileNotFoundError` on an empty path | `CONSERVER_CONFIG_FILE` is empty | [Set the environment](#set-the-environment) |
 | `IsADirectoryError` on `config.yml` | Docker created a folder because the file was missing | Remove the folder and [write the file](#write-the-chain-configuration) |
-| Worker exits with `No matching distribution found` | The `imports` section of `example_config.yml` | [Write your own file](#write-the-chain-configuration) |
+| Worker exits after `Module custom_utils, named by imports entry custom_utility, is not installed` | The `imports` section of `example_config.yml` | [Write your own file](#write-the-chain-configuration) |
 | `network conserver declared as external, but could not be found` | The network is missing | [Create the network](#create-the-network) |
 | `Redis not ready yet. Retrying...` repeats | Wrong `REDIS_URL`, or Redis is down | Use `redis://redis` and check `docker compose exec redis redis-cli ping` |
 | Port 8000 already in use | Another process holds it | Set `CONSERVER_EXTERNAL_PORT` in `.env` |

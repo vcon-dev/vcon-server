@@ -25,6 +25,7 @@ A local build reports `dev` unless you pass `VCON_SERVER_VERSION` at image build
 | Installs Python dependencies with another tool | Move to [uv](manual-installation.md#install-the-dependencies). `uv.lock` is the only lock file |
 | Runs code from `server/` | Update paths: `api/api.py`, `conserver/main.py`, `common/` and `conserver/links/`. Custom modules import `lib.*` and `vcon`, as in [Creating links](../extending/creating-links.md) |
 | Names a vendor transcription module | It still works through a redirect, with a warning in the log. Move to [`links.transcribe`](../reference/links/transcribe.md) |
+| Relies on the conserver to `pip install` a link, tracer or `imports` module, through `pip_name` or the module name | The conserver no longer installs anything at run time, and ignores `pip_name`. Install each module in the image first. See [Remove `pip_name` from older configurations](../extending/dynamic-modules.md#remove-pip_name-from-older-configurations) |
 | Has consumers that expect `vcon: "0.0.1"` | The server now writes `0.4.0`. Set [`EGRESS_FORMAT_VERSION`](../configuration/egress-compatibility.md) for them |
 
 The server normalizes legacy field names when it reads a vCon, so stored records keep working.

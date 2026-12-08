@@ -75,7 +75,7 @@ This chain reads the `default` list, tags each vCon, writes it to a file inside 
 
 Create this file before you start the stack. Compose mounts `./config.yml` into the `conserver` container, and Docker creates a directory of that name if no file exists.
 
-Do not start from `example_config.yml`. It is a syntax sample, and it names placeholder packages, modules and backends that a fresh stack does not have. The worker tries to install those packages and stops.
+Do not start from `example_config.yml`. It is a syntax sample, and it names placeholder packages, modules and backends that a fresh stack does not have. The worker cannot import those modules and stops.
 
 ## Start the stack
 
@@ -219,7 +219,7 @@ Add `-v` to delete the Redis volume as well.
 | `api` exits with code 1, logs show `server/logging_dev.conf doesn't exist` | `.env` still holds the value from `.env.example` | Set `LOGGING_CONFIG_FILE=common/logging_dev.conf` |
 | `FileNotFoundError` naming an empty path, or `500` from `/config` | `CONSERVER_CONFIG_FILE` is blank | Set `CONSERVER_CONFIG_FILE=./config.yml` |
 | `IsADirectoryError` naming `./config.yml` | The stack started before the file existed | Stop the stack, delete the `config.yml` directory, then create the file |
-| `CalledProcessError` from `pip install` | `config.yml` names a package that cannot be installed, as `example_config.yml` does | Use the configuration on this page |
+| `Module <name>, named by imports entry <entry>, is not installed` | `config.yml` names a module that is not in the image, as `example_config.yml` does | Use the configuration on this page |
 | `network conserver declared as external, but could not be found` | The network does not exist | `docker network create conserver` |
 | Host port 8000 in use | Another process holds it | Set `CONSERVER_EXTERNAL_PORT` in `.env` |
 | `403` with `Invalid API Key` | Wrong or missing header | Send `x-conserver-api-token` with the value in `.env`. After you change `.env`, run `docker compose up -d api` |
