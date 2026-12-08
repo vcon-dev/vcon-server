@@ -119,9 +119,9 @@ def load_module(section: str, entry_name: str, module_name: str, pip_name: Optio
     """Return the module a config entry names, importing it on first use.
 
     The conserver never installs packages at run time. A module that cannot be
-    imported fails here with one error line naming the module and the config
-    entry, and the ``ImportError`` propagates: for a link the vCon goes to the
-    dead letter queue, and for an ``imports`` entry the worker stops.
+    imported, for any reason, fails here with one error line naming the module
+    and the config entry, and the exception propagates: for a link the vCon goes
+    to the dead letter queue, and for an ``imports`` entry the worker stops.
     ``pip_name`` is accepted so older configurations still load, but it is only
     logged, once per entry, when the entry is first used.
 
@@ -137,6 +137,7 @@ def load_module(section: str, entry_name: str, module_name: str, pip_name: Optio
     Raises:
         ImportError: If the module cannot be imported. ``ModuleNotFoundError`` when it,
             or a module it imports, is not installed
+        Exception: Whatever else the module raises while it is imported
     """
     if pip_name is not None and (section, entry_name) not in _pip_name_warned:
         _pip_name_warned.add((section, entry_name))
@@ -178,6 +179,16 @@ def load_module(section: str, entry_name: str, module_name: str, pip_name: Optio
                 e,
             )
         raise
+    except Exception as e:
+        logger.error(
+            "Module %s, named by %s entry %s, failed while importing: %s",
+            module_name,
+            section,
+            entry_name,
+            e,
+            exc_info=True,
+        )
+        raise
     imported_modules[module_name] = module
     return module
 
@@ -198,20 +209,8 @@ def load_imports(imports: Dict[str, object], worker_name: str) -> None:
         if not module_name:
             logger.error("[%s] imports entry %s names no module", worker_name, import_name)
             raise ValueError(f"imports entry {import_name} names no module")
-        try:
-            load_module("imports", import_name, module_name, pip_name)
-        except ImportError:
-            # load_module has logged it, naming the module and the entry
-            raise
-        except Exception as e:
-            logger.error(
-                "[%s] Failed to import module %s: %s",
-                worker_name,
-                module_name,
-                str(e),
-                exc_info=True,
-            )
-            raise
+        # load_module logs any failure, naming the module and the entry, and re-raises it
+        load_module("imports", import_name, module_name, pip_name)
         logger.debug("[%s] Imported module %s", worker_name, module_name)
 
 
