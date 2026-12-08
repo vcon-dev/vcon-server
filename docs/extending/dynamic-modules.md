@@ -51,7 +51,7 @@ Mounted code is not versioned with the image, so record which commit of it each 
 
 1. The conserver imports `module` the first time an entry needs it: at worker startup for `imports`, and when a vCon reaches it for a link or tracer.
 2. It keeps the module for the life of the process. Each worker process does this for itself.
-3. If the import fails, the worker logs one error line that names the module and the config entry, and installs nothing. When a module the entry's module imports is missing, the line names that one. For any other import error, it gives the error's own message.
+3. If the import fails, the worker logs one error line that names the module and the config entry, and installs nothing. When a module the entry's module imports is missing, the line names that one. For any other error raised while the module imports, such as a syntax error, it gives the error's own message.
 
 ```text
 Module custom_link_package.main, named by links entry packaged_link, is not installed. The conserver does not install packages at run time: install it in the image or put it on the PYTHONPATH

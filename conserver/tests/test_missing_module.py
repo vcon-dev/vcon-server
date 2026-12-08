@@ -2,13 +2,14 @@
 
 The conserver used to run ``pip install`` for a link, tracer or ``imports`` module it could not
 import. It now imports only what is already in the environment. These tests cover the missing
-module, a missing dependency inside a module that is present, other import errors, the ignored
-``pip_name`` key, a link whose module is missing (the vCon goes to the dead letter queue), a tracer
-whose module is missing, and an ``imports`` entry whose module is missing (the worker stops).
+module, a missing dependency inside a module that is present, other errors raised while a module
+imports, the ignored ``pip_name`` key, a link whose module is missing (the vCon goes to the dead
+letter queue), a tracer whose module is missing, and an ``imports`` entry whose module is missing
+(the worker stops).
 
-Every test patches ``subprocess.Popen``, which every ``subprocess`` helper goes through, so any
-attempt to start ``pip`` fails the test. The vCon fixture is minimal and carries no lawful_basis
-attachment: nothing here reads or depends on one.
+Every test that loads a module patches ``subprocess.Popen``, which every ``subprocess`` helper goes
+through, so any attempt to start ``pip`` fails the test. The vCon fixture is minimal and carries no
+lawful_basis attachment: nothing here reads or depends on one.
 """
 
 import logging
@@ -137,6 +138,40 @@ def test_other_import_error_names_the_module_and_the_entry(main, records, tmp_pa
     [error] = _at(records, logging.ERROR)
     assert "Module conserver_test_link_with_bad_name, named by links entry bad_name_link, cannot be imported" in error
     assert "no_such_name" in error
+    main.popen.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "source, raised",
+    [
+        ('raise RuntimeError("set FOO_API_KEY to use this link")\n', RuntimeError),
+        ("def run(:\n", SyntaxError),
+    ],
+)
+def test_other_error_at_import_names_the_module_and_the_entry(main, records, tmp_path, monkeypatch, source, raised):
+    name = f"conserver_test_link_raising_{raised.__name__.lower()}"
+    (tmp_path / f"{name}.py").write_text(source)
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    with pytest.raises(raised):
+        main.load_module("links", "raising_link", name)
+
+    [error] = [r for r in records if r.levelno == logging.ERROR]
+    assert f"Module {name}, named by links entry raising_link, failed while importing" in error.getMessage()
+    assert error.exc_info is not None
+    assert name not in main.imported_modules
+    main.popen.assert_not_called()
+
+
+def test_imports_entry_whose_module_raises_logs_one_line_naming_the_entry(main, records, tmp_path, monkeypatch):
+    (tmp_path / "conserver_test_import_raising.py").write_text('raise RuntimeError("bad import")\n')
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    with pytest.raises(RuntimeError, match="bad import"):
+        main.load_imports({"raising_import": {"module": "conserver_test_import_raising"}}, "Worker-1")
+
+    [error] = _at(records, logging.ERROR)
+    assert "imports entry raising_import, failed while importing: bad import" in error
     main.popen.assert_not_called()
 
 
