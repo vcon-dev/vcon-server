@@ -242,9 +242,14 @@ class VConLLMProcessor:
         """Get existing LLM analysis from vCon."""
         return next((a for a in vcon.analysis if a["type"] == "llm_analysis"), None)
 
-    def _get_transcript_text(self, vcon) -> str:
-        """Extract transcript text from vCon document."""
-        transcript_text = ""
+    @staticmethod
+    def _transcripts(vcon):
+        """The transcript analyses that carry text, as (analysis, text) pairs.
+
+        The one rule for which transcripts the LLM reads: the text sent to the
+        LLM and the dialogs the result names both come from these.
+        """
+        found = []
         for analysis in vcon.analysis:
             if analysis["type"] == "transcript":
                 # Decode body so a JSON-encoded transcript (post-spec-normalize)
@@ -254,8 +259,30 @@ class VConLLMProcessor:
                     continue
                 transcript = body.get("transcript", "")
                 if transcript:
-                    transcript_text += transcript + "\n"
+                    found.append((analysis, transcript))
+        return found
+
+    def _get_transcript_text(self, vcon) -> str:
+        """Extract transcript text from vCon document."""
+        transcript_text = ""
+        for _, transcript in self._transcripts(vcon):
+            transcript_text += transcript + "\n"
         return transcript_text.strip()
+
+    def _transcribed_dialogs(self, vcon):
+        """The dialog member for an analysis of the transcripts' text.
+
+        draft-ietf-vcon-vcon-core-04 section 4.5.2: an analysis derived from
+        dialogs names them. One dialog is named by its index, several by a
+        sorted list of indices.
+        """
+        dialogs = set()
+        for analysis, _ in self._transcripts(vcon):
+            index = analysis.get("dialog")
+            dialogs.update(index if isinstance(index, list) else [index])
+        dialogs.discard(None)
+        dialogs = sorted(dialogs)
+        return dialogs[0] if len(dialogs) == 1 else dialogs
 
     def process_vcon(self, vcon_uuid: str, link_name: str) -> str:
         """Process a vCon document by analyzing its transcripts with LLM.
@@ -319,6 +346,7 @@ class VConLLMProcessor:
 
         vcon.add_analysis(
             type="llm_analysis",
+            dialog=self._transcribed_dialogs(vcon),
             vendor="huggingface",
             body=result,
             extra={"vendor_schema": vendor_schema},
