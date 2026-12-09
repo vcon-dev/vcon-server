@@ -243,3 +243,23 @@ def test_to_configured_legacy_noop_when_unset():
     # Unset → returned unchanged (same object, current spec).
     assert out is original
     assert out["vcon"] == "0.4.0"
+
+
+def test_tags_attachment_core04_members_survive_egress():
+    # The members Vcon.add_tag adds are carried to the 0.0.1 shape:
+    # mediatype under its legacy name mimetype, start/party/dialog as is.
+    from lib.vcon_redis import VconRedis
+    from vcon import Vcon
+
+    v = Vcon(_canonical_vcon())
+    v.add_tag("source", "sipnab")
+    stored = VconRedis._enforce_spec_on_write(v.to_dict())
+    out = to_legacy(stored, "0.0.1")
+    tags = [a for a in out["attachments"] if a.get("type") == "tags"]
+    assert len(tags) == 1
+    att = tags[0]
+    assert att["mimetype"] == "application/json" and "mediatype" not in att
+    assert att["party"] == 0 and att["dialog"] == 0
+    # The fixture's tags attachment has no start: backfilled from created_at.
+    assert att["start"] == _canonical_vcon()["created_at"]
+    assert att["body"] == ["category:1", "source:sipnab"]

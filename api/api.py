@@ -23,7 +23,7 @@ storage backend again.
 import os
 import re
 import traceback
-from typing import Annotated, Dict, List, Optional
+from typing import Annotated, Dict, List, Optional, Union
 from uuid import UUID
 from datetime import datetime
 
@@ -57,6 +57,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request as StarletteRequest
 from starlette.responses import Response
 
+from vcon import rfc3339_date
 from version import get_version_info, get_version_string, get_version, get_git_commit
 import vcon_hook
 
@@ -304,12 +305,6 @@ _MIME_RE = re.compile(
 )
 _URL_RE = re.compile(r'^[a-zA-Z][a-zA-Z0-9+\-.]*://.+')
 _TEL_RE = re.compile(r'^[+\d(][\d\s\-().+xX#*]{4,}$')
-# RFC 3339 date-time (the form draft-ietf-vcon-vcon-core-04 requires for
-# created_at), restricted to upper-case ``T``/``Z`` so the server's own
-# ``datetime.fromisoformat`` readers of the stored value can parse it.
-_RFC3339_DATE_TIME_RE = re.compile(
-    r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$'
-)
 # Members the server's own readers index directly (common/vcon.py, the
 # storage backends, several links, index_vcon). When a client omits one,
 # the stored vCon gets an empty array -- valid under core-04.
@@ -320,7 +315,9 @@ class DialogEntry(BaseModel):
     """A single dialog entry within a vCon."""
     model_config = ConfigDict(extra='allow')
 
-    duration: Optional[float] = None
+    # core-04 section 4.3.3: "UnsignedInt" | "UnsignedFloat". int first, so
+    # an integer the client sent is stored as an integer, not as 120.0.
+    duration: Optional[Union[int, float]] = None
     start:    Optional[str]   = None
     parties:  Optional[List[int]] = None
     url:      Optional[str]   = None
@@ -406,6 +403,10 @@ class Vcon(BaseModel):
 
     # The client's created_at string, kept when it is a valid RFC 3339
     # date-time so storage does not lose precision beyond microseconds.
+    # Lower-case t/z (RFC 3339 section 5.6) are upper-cased: core-04's Date
+    # type (RFC 8620 section 1.4) requires upper case, and the server's own
+    # datetime.fromisoformat readers reject lower case. One rule with
+    # Vcon.add_tag's start backfill: vcon.rfc3339_date.
     _created_at_raw: Optional[str] = PrivateAttr(default=None)
 
     @model_validator(mode='wrap')
@@ -414,8 +415,7 @@ class Vcon(BaseModel):
         """Validate as usual, then remember the client's created_at string."""
         model = handler(data)
         raw = data.get("created_at") if isinstance(data, dict) else None
-        if isinstance(raw, str) and _RFC3339_DATE_TIME_RE.match(raw):
-            model._created_at_raw = raw
+        model._created_at_raw = rfc3339_date(raw)
         return model
 
     def to_stored_dict(self) -> dict:

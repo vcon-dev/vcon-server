@@ -228,3 +228,181 @@ def test_client_sent_values_are_kept_including_explicit_null(fake_redis):
     assert _post_external(copy.deepcopy(sent)).status_code == 204
     _, stored = fake_redis
     assert stored[f"vcon:{sent['uuid']}"] == sent
+    _, stored = fake_redis
+    assert stored[f"vcon:{sent['uuid']}"] == sent
+
+
+# --- Readers of the stored vCon ---------------------------------------------
+# Before 62ba6b4 every DialogEntry/PartyEntry field was stored, as null when
+# the client did not send it, so readers that index those keys with [] or test
+# them with ``in`` relied on the null. These tests drive the readers with
+# exactly what the API now stores.
+
+
+def _stored_after_post(fake_redis, sent):
+    assert _post_external(copy.deepcopy(sent)).status_code == 204
+    _, stored = fake_redis
+    return stored[f"vcon:{sent['uuid']}"]
+
+
+def _signed_url_dialog(fake_redis, signature, **extra):
+    sent = _sent_vcon()
+    dialog = sent["dialog"][0]
+    dialog.pop("body")
+    dialog.pop("encoding")
+    dialog["url"] = "https://media.example.invalid/a.wav"
+    dialog["signature"] = signature
+    dialog.update(extra)
+    return _stored_after_post(fake_redis, sent)["dialog"][0]
+
+
+def _get_file_content(module_name, dialog, content=b"RIFF"):
+    import importlib
+
+    module = importlib.import_module(f"links.{module_name}")
+    response = MagicMock(status_code=200, content=content)
+    with patch.object(module.requests, "get", return_value=response):
+        return module.get_file_content(dialog)
+
+
+WHISPER_LINKS = ["groq_whisper", "hugging_face_whisper"]
+
+
+@pytest.mark.parametrize("module_name", WHISPER_LINKS)
+def test_signed_url_dialog_without_alg_is_refused(fake_redis, module_name):
+    # A dialog that carries a signature must be verified, or refused. Before
+    # 62ba6b4 alg was stored as null, so the check ran and refused "None";
+    # with alg absent, ``"signature" in d and "alg" in d`` was False and the
+    # downloaded content came back unverified.
+    dialog = _signed_url_dialog(fake_redis, "not-the-hash")
+    assert "alg" not in dialog
+    with pytest.raises(Exception, match="Unsupported hash algorithm: None"):
+        _get_file_content(module_name, dialog)
+
+
+@pytest.mark.parametrize("module_name", WHISPER_LINKS)
+def test_signed_url_dialog_with_null_alg_is_refused(fake_redis, module_name):
+    # 62ba6b4 keeps a member the client sent as null.
+    dialog = _signed_url_dialog(fake_redis, "not-the-hash", alg=None)
+    assert dialog["alg"] is None
+    with pytest.raises(Exception, match="Unsupported hash algorithm: None"):
+        _get_file_content(module_name, dialog)
+
+
+@pytest.mark.parametrize("module_name", WHISPER_LINKS)
+def test_signed_url_dialog_with_sha512_is_still_verified(fake_redis, module_name):
+    import base64
+    import hashlib
+
+    good = base64.urlsafe_b64encode(hashlib.sha512(b"RIFF").digest()).decode()
+    assert _get_file_content(
+        module_name, _signed_url_dialog(fake_redis, good, alg="SHA-512")) == b"RIFF"
+    with pytest.raises(Exception, match="File signature verification failed"):
+        _get_file_content(
+            module_name, _signed_url_dialog(fake_redis, "not-the-hash", alg="SHA-512"))
+
+
+@pytest.mark.parametrize("module_name", WHISPER_LINKS)
+def test_unsigned_url_dialog_is_returned(fake_redis, module_name):
+    sent = _sent_vcon()
+    sent["dialog"][0].pop("body")
+    sent["dialog"][0].pop("encoding")
+    sent["dialog"][0]["url"] = "https://media.example.invalid/a.wav"
+    dialog = _stored_after_post(fake_redis, sent)["dialog"][0]
+    assert _get_file_content(module_name, dialog) == b"RIFF"
+
+
+def test_deepgram_skips_an_inline_recording_without_url(fake_redis):
+    # sipnab sends type=recording with an inline body and no url. Before
+    # 62ba6b4 url was stored as null and the link skipped the dialog; it must
+    # still skip it, not raise KeyError and fail the chain.
+    from links import deepgram_link
+
+    sent = _sent_vcon()
+    stored_dict = _stored_after_post(fake_redis, sent)
+    assert "url" not in stored_dict["dialog"][0]
+    with patch.object(deepgram_link, "VconRedis") as vcon_redis_cls, \
+         patch.object(deepgram_link, "transcribe_dg") as transcribe:
+        vcon_redis_cls.return_value.get_vcon.return_value = LinkVcon(stored_dict)
+        result = deepgram_link.run(sent["uuid"], "deepgram", {"DEEPGRAM_KEY": "k"})
+    assert result == sent["uuid"]
+    transcribe.assert_not_called()
+
+
+def test_elasticsearch_indexes_a_first_dialog_without_start(fake_redis):
+    # core-04 section 4.3.2: "The start parameter is optional for the
+    # "transfer" type Dialog Object". Before 62ba6b4 the API stored start as
+    # null; now it is absent, and dialog[0]["start"] raised KeyError.
+    from storage import elasticsearch as es_storage
+
+    sent = _minimal_vcon()
+    sent["parties"] = [{"name": "a"}]
+    sent["dialog"] = [{"type": "transfer", "transferee": 0}]
+    stored_dict = _stored_after_post(fake_redis, sent)
+    assert "start" not in stored_dict["dialog"][0]
+    opts = {"url": "http://es.example.invalid:9200", "username": "u", "password": "p"}
+    with patch.object(es_storage, "VconRedis") as vcon_redis_cls, \
+         patch.object(es_storage, "elasticsearch") as es_module:
+        vcon_redis_cls.return_value.get_vcon.return_value = LinkVcon(stored_dict)
+        es_storage.save(sent["uuid"], opts)
+    indexed = {c.kwargs["index"]: c.kwargs["document"]
+               for c in es_module.Elasticsearch.return_value.index.call_args_list}
+    assert indexed["vcon_dialog"]["started_at"] is None
+    assert indexed["vcon_dialog"]["type"] == "transfer"
+
+
+# --- created_at letter case ---------------------------------------------------
+
+
+@pytest.mark.parametrize("sent_created_at, stored_created_at", [
+    # RFC 3339 section 5.6 NOTE allows lower-case t/z. core-04's Date type
+    # (RFC 8620 section 1.4) requires upper case, and Python 3.12
+    # datetime.fromisoformat (the server's own readers) rejects lower case.
+    # Upper-casing keeps every digit the client sent.
+    ("2026-10-11t17:27:00.273606593z", "2026-10-11T17:27:00.273606593Z"),
+    ("2026-10-11T17:27:00z", "2026-10-11T17:27:00Z"),
+    ("2026-10-11t17:27:00.273606593+00:00", "2026-10-11T17:27:00.273606593+00:00"),
+])
+@pytest.mark.parametrize("route", sorted(POSTERS))
+def test_lower_case_t_and_z_are_upper_cased_not_truncated(
+    fake_redis, route, sent_created_at, stored_created_at
+):
+    from datetime import datetime
+
+    post, status = POSTERS[route]
+    sent = _sent_vcon()
+    sent["created_at"] = sent_created_at
+    assert post(copy.deepcopy(sent)).status_code == status
+    _, stored = fake_redis
+    got = stored[f"vcon:{sent['uuid']}"]["created_at"]
+    assert got == stored_created_at
+    datetime.fromisoformat(got)
+
+
+# --- duration ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("duration, stored_json", [
+    (120, "120"),
+    (120.5, "120.5"),
+    (120.0, "120.0"),
+    (0, "0"),
+])
+@pytest.mark.parametrize("route", sorted(POSTERS))
+def test_duration_is_stored_as_the_number_sent(fake_redis, route, duration, stored_json):
+    # core-04 section 4.3.3: duration is "UnsignedInt" | "UnsignedFloat".
+    # Python's 120 == 120.0, so the dict-equality tests above cannot see an
+    # int turned into a float; compare the JSON text.
+    post, status = POSTERS[route]
+    sent = _sent_vcon()
+    sent["dialog"][0]["duration"] = duration
+    assert post(copy.deepcopy(sent)).status_code == status
+    _, stored = fake_redis
+    assert json.dumps(stored[f"vcon:{sent['uuid']}"]["dialog"][0]["duration"]) == stored_json
+
+
+@pytest.mark.parametrize("duration", [-1, -0.5, "abc"])
+def test_duration_is_still_validated(fake_redis, duration):
+    sent = _sent_vcon()
+    sent["dialog"][0]["duration"] = duration
+    assert _post_external(sent).status_code == 422

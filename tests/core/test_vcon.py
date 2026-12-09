@@ -34,6 +34,30 @@ def test_build_new():
     assert vcon.created_at is not None
 
 
+def test_build_new_created_at_is_rfc3339():
+    # core-04 section 4.1.5: created_at is a Date, an RFC 3339 date-time.
+    # isoformat()[:-3] + "+00:00" assumed a naive datetime; on an aware one
+    # it produced "...+00+00:00".
+    created_at = Vcon.build_new().created_at
+    assert re.match(
+        r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?\+00:00\Z", created_at), created_at
+    parsed = datetime.fromisoformat(created_at)
+    assert parsed.utcoffset().total_seconds() == 0
+    assert abs((datetime.now(timezone.utc) - parsed).total_seconds()) < 60
+
+
+@pytest.mark.parametrize("now, expected", [
+    (datetime(2026, 10, 11, 17, 27, 0, 273606, tzinfo=timezone.utc), "2026-10-11T17:27:00.273+00:00"),
+    # JMAP (RFC 8620) section 1.4, which core-04's Date type cites: the
+    # time-secfrac MUST be omitted if zero.
+    (datetime(2026, 10, 11, 17, 27, 0, 999, tzinfo=timezone.utc), "2026-10-11T17:27:00+00:00"),
+])
+def test_rfc3339_now_formats_milliseconds_and_omits_a_zero_fraction(now, expected):
+    from vcon import rfc3339_now
+
+    assert rfc3339_now(now) == expected
+
+
 def test_tags():
     vcon = Vcon.build_new()
     assert vcon.tags is None
@@ -58,7 +82,8 @@ def test_add_attachment_keeps_freeform_string_body_unchanged():
     vcon = Vcon.build_new()
     vcon.add_attachment(body="just text", type="note", encoding="none")
     attachment = vcon.find_attachment_by_purpose("note")
-    assert attachment == {"type": "note", "body": "just text", "encoding": "none"}
+    assert {k: attachment[k] for k in ("type", "body", "encoding")} == {
+        "type": "note", "body": "just text", "encoding": "none"}
 
 
 def test_add_attachment_keeps_list_body_raw():
@@ -136,7 +161,8 @@ def test_find_attachment_by_type():
     vcon.add_attachment(body={"key": "value"}, type="test_type")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
-        assert vcon.find_attachment_by_type("test_type") == {
+        found = vcon.find_attachment_by_type("test_type")
+        assert {k: found[k] for k in ("type", "body", "encoding")} == {
             "type": "test_type",
             "body": {"key": "value"},
             "encoding": "json",
@@ -440,6 +466,8 @@ def test_add_tag_new_attachment_has_core04_members():
     assert att["party"] == 0
     assert att["dialog"] == 0
     assert _RFC3339_UTC.match(att["start"]), att["start"]
+    # start is written to the millisecond (rfc3339_now).
+    before = before.replace(microsecond=before.microsecond // 1000 * 1000)
     assert before <= datetime.fromisoformat(att["start"]) <= after
 
 
@@ -485,3 +513,184 @@ def test_add_tag_existing_attachment_values_unchanged_missing_keys_added():
     assert att["dialog"] == 0
     assert att["mediatype"] == "application/json"
     assert json.loads(att["body"]) == ["old:1", "new:2"]
+
+
+# --- start of a tags attachment: new = now, backfilled = created_at ---------
+# core-04 section 4.4.2: start is "the date and time that the Attachment Object
+# was sent/exchanged". For a new tags attachment that is now. For an existing
+# one without start the time is unknown; the vCon's created_at does not depend
+# on when a link happens to touch the attachment.
+
+_CREATED_AT = "2026-10-11T17:27:00.273606593+00:00"
+
+
+def _vcon_created_at(created_at, *, parties=({"name": "a"},), dialog=({"type": "text"},)):
+    d = {"uuid": "u", "vcon": "0.4.0", "parties": list(parties),
+         "dialog": list(dialog), "attachments": []}
+    if created_at is not None:
+        d["created_at"] = created_at
+    return Vcon(d)
+
+
+def _with_untimed_tags(vcon):
+    vcon.vcon_dict["attachments"].append(
+        {"purpose": "tags", "body": json.dumps(["old:1"]), "encoding": "json"})
+    return vcon
+
+
+def test_add_tag_backfills_start_from_created_at_not_from_now():
+    v = _with_untimed_tags(_vcon_created_at(_CREATED_AT))
+    v.add_tag("new", "2")
+    assert v.find_attachment_by_purpose("tags")["start"] == _CREATED_AT
+
+
+def test_add_tag_backfill_upper_cases_a_lower_case_created_at():
+    # RFC 3339 section 5.6 allows t/z; core-04's Date (JMAP section 1.4)
+    # requires upper case.
+    v = _with_untimed_tags(_vcon_created_at("2026-10-11t17:27:00.5z"))
+    v.add_tag("new", "2")
+    assert v.find_attachment_by_purpose("tags")["start"] == "2026-10-11T17:27:00.5Z"
+
+
+@pytest.mark.parametrize("created_at", [
+    "2026-10-11T00:00:00",                  # no offset: not RFC 3339
+    "2026-10-12T00:10:40.503486+00+00:00",  # what build_new() used to write
+    "2026-13-11T00:00:00Z",                 # month 13
+    "2026-10-11T00:00:00Z\n",
+    1791739620,                             # not a string
+    None,                                   # member missing
+])
+def test_add_tag_backfill_falls_back_to_now_when_created_at_is_unusable(created_at):
+    v = _with_untimed_tags(_vcon_created_at(created_at))
+    before = datetime.now(timezone.utc)
+    v.add_tag("k", "v")
+    after = datetime.now(timezone.utc)
+    start = v.find_attachment_by_purpose("tags")["start"]
+    assert _RFC3339_UTC.match(start), start
+    assert before.replace(microsecond=0) <= datetime.fromisoformat(start) <= after
+
+
+def test_add_tag_new_attachment_start_is_now_not_created_at():
+    v = _vcon_created_at(_CREATED_AT)
+    before = datetime.now(timezone.utc)
+    v.add_tag("k", "v")
+    after = datetime.now(timezone.utc)
+    start = v.find_attachment_by_purpose("tags")["start"]
+    assert start != _CREATED_AT
+    assert before.replace(microsecond=0) <= datetime.fromisoformat(start) <= after
+
+
+@pytest.mark.parametrize("member, filled", [
+    ("start", _CREATED_AT),       # an existing attachment: created_at
+    ("party", 0),
+    ("dialog", 0),
+    ("mediatype", "application/json"),
+])
+def test_add_tag_fills_a_member_present_as_null(member, filled):
+    # core-04 types these members (Date, UnsignedInt, Mediatype); null is none
+    # of them. Since 62ba6b4 the API keeps a client's explicit null, so
+    # {"purpose": "tags", "party": null} can reach add_tag.
+    v = _vcon_created_at(_CREATED_AT)
+    v.vcon_dict["attachments"].append(
+        {"purpose": "tags", "body": json.dumps([]), "encoding": "json", member: None})
+    v.add_tag("k", "v")
+    assert v.find_attachment_by_purpose("tags")[member] == filled
+
+
+def test_add_tag_keeps_falsy_non_null_values():
+    # Only null counts as absent; 0 and "" are values and are never changed.
+    v = _vcon_created_at(_CREATED_AT, parties=({"name": "a"}, {"name": "b"}))
+    v.vcon_dict["attachments"].append(
+        {"purpose": "tags", "body": json.dumps([]), "encoding": "json",
+         "start": "", "mediatype": "", "party": 0, "dialog": 0})
+    v.add_tag("k", "v")
+    att = v.find_attachment_by_purpose("tags")
+    assert (att["start"], att["mediatype"], att["party"], att["dialog"]) == ("", "", 0, 0)
+
+
+# --- add_attachment gets the same core-04 members ---------------------------
+
+
+def test_add_attachment_has_core04_members():
+    v = _vcon_created_at(_CREATED_AT)
+    before = datetime.now(timezone.utc).replace(microsecond=0)
+    v.add_attachment(body={"k": "v"}, type="notes")
+    after = datetime.now(timezone.utc)
+    att = v.attachments[0]
+    assert att["mediatype"] == "application/json"
+    assert att["party"] == 0 and att["dialog"] == 0
+    assert _RFC3339_UTC.match(att["start"]), att["start"]
+    assert before <= datetime.fromisoformat(att["start"]) <= after
+
+
+def test_add_attachment_leaves_mediatype_out_when_it_is_unknown():
+    # For encoding none/base64url the media type of the body is not known.
+    v = _vcon_created_at(_CREATED_AT)
+    v.add_attachment(body="just text", type="note", encoding="none")
+    att = v.attachments[0]
+    assert "mediatype" not in att
+    assert att["party"] == 0 and att["dialog"] == 0 and "start" in att
+
+
+def test_add_attachment_omits_party_and_dialog_indexes_that_would_dangle():
+    v = _vcon_created_at(_CREATED_AT, parties=(), dialog=())
+    v.add_attachment(body={"k": "v"}, type="notes")
+    att = v.attachments[0]
+    assert "party" not in att and "dialog" not in att
+
+
+# --- other shapes of an existing tags attachment ----------------------------
+
+
+def test_add_tag_fills_party_and_dialog_once_the_arrays_have_entries():
+    v = _vcon_created_at(_CREATED_AT, parties=(), dialog=())
+    v.add_tag("first", "1")
+    att = v.find_attachment_by_purpose("tags")
+    assert "party" not in att and "dialog" not in att
+    v.vcon_dict["parties"].append({"name": "a"})
+    v.vcon_dict["dialog"].append({"type": "text"})
+    v.add_tag("second", "2")
+    assert att["party"] == 0 and att["dialog"] == 0
+    assert json.loads(att["body"]) == ["first:1", "second:2"]
+
+
+def test_add_tag_completes_a_legacy_type_tags_attachment():
+    v = _vcon_created_at(_CREATED_AT)
+    v.vcon_dict["attachments"].append(
+        {"type": "tags", "body": json.dumps(["a:1"]), "encoding": "json"})
+    v.add_tag("b", "2")
+    att = v.vcon_dict["attachments"][0]
+    assert len(v.vcon_dict["attachments"]) == 1
+    assert (att["start"], att["party"], att["dialog"], att["mediatype"]) == (
+        _CREATED_AT, 0, 0, "application/json")
+    assert json.loads(att["body"]) == ["a:1", "b:2"]
+
+
+def test_add_tag_completes_a_dict_bodied_tags_attachment():
+    # CON-737: a producer wrote purpose="tags" with a dict body.
+    v = _vcon_created_at(_CREATED_AT)
+    v.vcon_dict["attachments"].append(
+        {"purpose": "tags", "body": {"source": "siprec"}, "encoding": "none"})
+    v.add_tag("b", "2")
+    att = v.find_attachment_by_purpose("tags")
+    assert (att["start"], att["party"], att["dialog"], att["mediatype"]) == (
+        _CREATED_AT, 0, 0, "application/json")
+    assert att["encoding"] == "json"
+    assert json.loads(att["body"]) == ["source:siprec", "b:2"]
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("2026-10-11T17:27:00.273606593+00:00", "2026-10-11T17:27:00.273606593+00:00"),
+    ("2026-10-11t17:27:00z", "2026-10-11T17:27:00Z"),
+    ("2026-10-11T17:27:00-00:00", "2026-10-11T17:27:00-00:00"),
+    ("2026-10-11T17:27:00Z\n", None),                    # $ would match this
+    ("２０２６-10-11T17:27:00Z", None),                   # \d would match these
+    ("2026-10-11T17:27:00", None),
+    ("2026-10-11T24:00:00Z", None),
+    ("2026-10-11", None),
+    (1791739620, None),
+])
+def test_rfc3339_date(value, expected):
+    from vcon import rfc3339_date
+
+    assert rfc3339_date(value) == expected
