@@ -75,7 +75,7 @@ def save(
         if not vcon_dict["dialog"]:
             return
 
-        started_at = vcon_dict["dialog"][0]["start"]
+        started_at = vcon_dict["dialog"][0].get("start")
 
         common_attributes = {
             "vcon_id": vcon_uuid,

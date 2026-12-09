@@ -228,7 +228,7 @@ def run(
             )
             continue
 
-        if not dialog["url"]:
+        if not dialog.get("url"):
             logger.info(
                 "deepgram plugin: skipping no URL dialog %s in vCon: %s",
                 index,
