@@ -96,14 +96,16 @@ def get_file_content(dialog: dict) -> bytes:
 
         content = response.content
 
-        # Verify file integrity if signature is provided
-        if "signature" in dialog and "alg" in dialog:
-            if dialog["alg"] == "SHA-512":
+        # Verify file integrity if signature is provided. Guard on the
+        # signature alone: a signed dialog with no (or a null) alg must be
+        # refused, never returned unverified.
+        if "signature" in dialog:
+            if dialog.get("alg") == "SHA-512":
                 file_hash = base64.urlsafe_b64encode(hashlib.sha512(content).digest()).decode('utf-8')
                 if file_hash != dialog["signature"]:
                     raise Exception("File signature verification failed")
             else:
-                raise Exception(f"Unsupported hash algorithm: {dialog['alg']}")
+                raise Exception(f"Unsupported hash algorithm: {dialog.get('alg')}")
 
         return content
     else:

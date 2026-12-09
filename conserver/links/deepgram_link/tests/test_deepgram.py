@@ -259,3 +259,18 @@ def test_run_missing_duration_nonwav_transcribes_anyway(mock_deepgram_client, mo
         result = run("test-uuid", "deepgram", opts={"DEEPGRAM_KEY": "fake", "api": {}})
         assert result == "test-uuid"
         assert len(vcon.analysis) == 1 
+
+@patch('links.deepgram_link.DeepgramClient')
+@patch('links.deepgram_link.transcribe_dg')
+def test_run_skips_dialog_without_url_member(mock_transcribe, mock_dg):
+    """A recording dialog with no ``url`` member (inline body, or a url the
+    client never sent) is skipped like a null url, not a KeyError."""
+    vcon = Vcon.build_new()
+    vcon.add_dialog({"type": "recording", "duration": 120})
+    with patch('links.deepgram_link.VconRedis', autospec=True) as mock:
+        instance = MagicMock()
+        instance.get_vcon.return_value = vcon
+        mock.return_value = instance
+        opts = {"DEEPGRAM_KEY": "test", "minimum_duration": 60, "api": {}}
+        assert run("test-uuid", "deepgram", opts) == "test-uuid"
+        assert mock_transcribe.call_count == 0
