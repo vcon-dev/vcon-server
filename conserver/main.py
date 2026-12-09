@@ -33,6 +33,7 @@ from config import (
 from version import get_version_string, get_version_info
 import hook
 import after_link_hook
+from lib.encrypted_vcon import is_encrypted_vcon
 from lib.vcon_redis import VconRedis
 from settings import VCON_DLQ_EXPIRY
 from lib.context_utils import retrieve_context, store_context_sync, extract_otel_trace_context
@@ -230,6 +231,7 @@ class VconChainRequest:
         self.context = context
         self._span = None
         self._correlation_set = False
+        self._encrypted: Dict[str, bool] = {}
 
     def process(self) -> None:
         """Process the vCon through all configured chain links.
@@ -263,20 +265,31 @@ class VconChainRequest:
             self.chain_details["name"]
         )
 
+        links = self.chain_details["links"]
+        if links and self._is_encrypted():
+            logger.info(
+                "Skipping links %s for vCon %s: it is encrypted "
+                "(draft-ietf-vcon-vcon-core-04 section 5.4), so no link can read it, "
+                "and any change would break its authentication tag. Running only the storages that accept encrypted vCons.",
+                ", ".join(links),
+                self.vcon_id,
+            )
+            links = []
+
         should_continue_chain = self.vcon_id
-        for i in range(len(self.chain_details["links"])):
-            should_continue_chain = self._process_link(self.chain_details["links"], i)
+        for i in range(len(links)):
+            should_continue_chain = self._process_link(links, i)
             if not should_continue_chain:
                 logger.info(
                     "Link %s halted chain processing for vCon %s",
-                    self.chain_details["links"][i],
+                    links[i],
                     self.vcon_id,
                 )
                 break
             if should_continue_chain != self.vcon_id:
                 logger.info(
                     "Link %s updated vCon %s to %s",
-                    self.chain_details["links"][i],
+                    links[i],
                     self.vcon_id,
                     should_continue_chain,
                 )
@@ -316,6 +329,23 @@ class VconChainRequest:
                 self._span.set_attribute(key, value)
         except Exception as e:
             logger.debug(f"Failed to set correlation attributes for vCon {self.vcon_id}: {e}")
+
+    def _is_encrypted(self) -> bool:
+        """True when the stored vCon is the encrypted form.
+
+        Read once per vCon id per chain run, whichever of the link and storage
+        steps asks first. A read error answers False: the links and storages
+        then run and report it as they did before this check existed.
+        """
+        if self.vcon_id not in self._encrypted:
+            try:
+                self._encrypted[self.vcon_id] = is_encrypted_vcon(
+                    VconRedis().get_vcon_dict(self.vcon_id)
+                )
+            except Exception as e:
+                logger.debug("Could not read vCon %s to check for encryption: %s", self.vcon_id, e)
+                return False
+        return self._encrypted[self.vcon_id]
 
     def _create_span_from_context(self):
         """Open a vcon_processing root span for this chain run.
@@ -428,7 +458,18 @@ class VconChainRequest:
             outcome = "success"
             try:
                 logger.debug("Saving vCon %s to storage %s", self.vcon_id, storage_name)
-                Storage(storage_name).save(self.vcon_id)
+                storage = Storage(storage_name)
+                if not storage.accepts_encrypted_vcon and self._is_encrypted():
+                    outcome = "skipped"
+                    logger.info(
+                        "Skipping storage %s for vCon %s: it is encrypted "
+                        "(draft-ietf-vcon-vcon-core-04 section 5.4) and this storage "
+                        "module does not store encrypted vCons.",
+                        storage_name,
+                        self.vcon_id,
+                    )
+                else:
+                    storage.save(self.vcon_id)
             except Exception as e:
                 outcome = "error"
                 # Record exception in the span

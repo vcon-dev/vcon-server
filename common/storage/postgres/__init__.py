@@ -12,6 +12,7 @@ The module supports:
 """
 
 from typing import Optional, Dict, Any, Type
+from lib.encrypted_vcon import encrypted_vcon_uuid, is_encrypted_vcon
 from lib.logging_utils import init_logger
 from lib.vcon_redis import VconRedis
 from lib.vcon_egress_compat import to_configured_legacy
@@ -25,6 +26,10 @@ from peewee import (
 from datetime import datetime
 
 logger = init_logger(__name__)
+
+# This storage writes an encrypted vCon (core-04 section 5.4) without reading
+# or changing any member. Storages without this flag are skipped for one.
+ACCEPTS_ENCRYPTED_VCON = True
 
 # Default configuration for PostgreSQL connection
 default_options = {
@@ -118,12 +123,41 @@ def save(
     try:
         vcon_redis = VconRedis()
         vcon = vcon_redis.get_vcon(vcon_uuid)
+        vcon_dict = vcon.to_dict()
 
-        # If EGRESS_FORMAT_VERSION is set, downgrade the persisted payload to
-        # that legacy format for downstream consumers built against an older
-        # schema. The canonical vCon in Redis is untouched; the stored copy
-        # normalizes back up on read.
-        vcon_json = to_configured_legacy(vcon.to_dict())
+        if is_encrypted_vcon(vcon_dict):
+            # draft-ietf-vcon-vcon-core-04 section 5.4: stored opaquely in
+            # vcon_json, never converted (the JWE tag covers it). It has no
+            # readable version, created_at or subject: vcon is "encrypted",
+            # created_at is the time this storage ran.
+            now = datetime.now()
+            uuid = encrypted_vcon_uuid(vcon_dict)
+            vcon_data = {
+                "id": uuid,
+                "uuid": uuid,
+                "vcon": "encrypted",
+                "created_at": now,
+                "updated_at": now,
+                "subject": None,
+                "vcon_json": vcon_dict,
+            }
+        else:
+            # If EGRESS_FORMAT_VERSION is set, downgrade the persisted payload to
+            # that legacy format for downstream consumers built against an older
+            # schema. The canonical vCon in Redis is untouched; the stored copy
+            # normalizes back up on read.
+            vcon_json = to_configured_legacy(vcon_dict)
+
+            # Prepare vCon data
+            vcon_data = {
+                "id": vcon.uuid,
+                "uuid": vcon.uuid,
+                "vcon": vcon_json.get("vcon", vcon.vcon),
+                "created_at": vcon.created_at,
+                "updated_at": datetime.now(),
+                "subject": vcon.subject,
+                "vcon_json": vcon_json,
+            }
 
         # Connect to Postgres
         db = get_db_connection(opts)
@@ -134,17 +168,6 @@ def save(
 
         # Ensure table exists
         db.create_tables([VconsModel], safe=True)
-
-        # Prepare vCon data
-        vcon_data = {
-            "id": vcon.uuid,
-            "uuid": vcon.uuid,
-            "vcon": vcon_json.get("vcon", vcon.vcon),
-            "created_at": vcon.created_at,
-            "updated_at": datetime.now(),
-            "subject": vcon.subject,
-            "vcon_json": vcon_json,
-        }
         
         # Insert or update the vCon
         VconsModel.insert(**vcon_data).on_conflict(

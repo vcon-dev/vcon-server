@@ -60,6 +60,16 @@ class Storage:
         self.module = _imported_modules[self.module_name]
         self.options = storage.get("options", self.module.default_options)
 
+    @property
+    def accepts_encrypted_vcon(self) -> bool:
+        """True when the module stores an encrypted vCon without reading it.
+
+        Modules opt in with ``ACCEPTS_ENCRYPTED_VCON = True``. The default is
+        False: an indexing or analytics backend has nothing to read in an
+        encrypted vCon, and a third-party module cannot be assumed to cope.
+        """
+        return getattr(self.module, "ACCEPTS_ENCRYPTED_VCON", False)
+
     @log_metrics
     def save(self, vcon_id) -> None:
         self.module.save(vcon_id, self.options)

@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from lib.logging_utils import init_logger
 from lib.vcon_redis import VconRedis
@@ -7,6 +7,10 @@ from lib.vcon_egress_compat import to_configured_legacy
 import boto3
 
 logger = init_logger(__name__)
+
+# This storage writes an encrypted vCon (core-04 section 5.4) without reading
+# or changing any member. Storages without this flag are skipped for one.
+ACCEPTS_ENCRYPTED_VCON = True
 
 
 default_options = {}
@@ -92,7 +96,13 @@ def save(
         vcon_dict = to_configured_legacy(vcon.to_dict())
         body = json.dumps(vcon_dict)
 
-        date_path = _date_prefix(vcon.created_at)
+        # An encrypted vCon has no readable created_at: it is filed under the
+        # day it is stored.
+        date_path = (
+            _date_prefix(vcon.created_at)
+            if vcon.created_at
+            else datetime.now(timezone.utc).strftime("%Y/%m/%d")
+        )
         destination_directory = _build_s3_key(vcon_uuid, date_path, opts.get("s3_path"))
         s3.put_object(
             Bucket=opts["aws_bucket"], Key=destination_directory, Body=body

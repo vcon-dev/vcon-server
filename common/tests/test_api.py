@@ -297,3 +297,38 @@ def test_dlq_reprocess_empty_dlq_skips_enqueue_counter():
             assert response.json() == 0
 
     mock_counter.assert_not_called()
+
+
+@pytest.mark.anyio
+def test_encrypted_vcon_lifecycle():
+    # draft-ietf-vcon-vcon-core-04 section 5.4, through real Redis: the
+    # encrypted vCon comes back exactly as sent from GET /vcon/{uuid} and
+    # GET /vcons, and is listed by GET /vcon.
+    import uuid as uuid_lib
+
+    vcon_uuid = str(uuid_lib.uuid4())
+    encrypted = {
+        "ciphertext": "kZ3lW1n0Qb6Xr5mJr0zXy1o3rT2rC4b0F6vJm9L1a8Q-_x7YpH2sK3dN5e",
+        "iv": "AxY8DCtDaGlsbGljb3RoZQ",
+        "protected": "eyJlbmMiOiJBMjU2Q0JDLUhTNTEyIn0",
+        "recipients": [{"encrypted_key": "UGhJT0d4bVp2QmZsZkxzb1Q3d2Z0aXJ1WmJ6Uk1fSWQ"}],
+        "tag": "Mz-VPPyU4RlcuYv1IwIvzw",
+        "unprotected": {"cty": "application/vcon+json", "uuid": vcon_uuid},
+    }
+    since = datetime.now().isoformat()
+    with TestClient(api.app, headers={CONSERVER_HEADER_NAME: CONSERVER_API_TOKEN}) as client:
+        response = client.post("/vcon", json=encrypted)
+        assert response.status_code == 201, response.text
+        assert response.json() == encrypted
+        try:
+            response = client.get(f"/vcon/{vcon_uuid}")
+            assert response.status_code == 200
+            assert response.json() == encrypted
+            response = client.get(f"/vcons?vcon_uuids={vcon_uuid}")
+            assert response.status_code == 200
+            assert response.json() == [encrypted]
+            response = client.get(f"/vcon?since={since}")
+            assert response.status_code == 200
+            assert vcon_uuid in response.json()
+        finally:
+            assert client.delete(f"/vcon/{vcon_uuid}").status_code == 204

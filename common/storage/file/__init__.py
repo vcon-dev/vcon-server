@@ -21,6 +21,10 @@ from datetime import datetime
 
 logger = init_logger(__name__)
 
+# This storage writes an encrypted vCon (core-04 section 5.4) without reading
+# or changing any member. Storages without this flag are skipped for one.
+ACCEPTS_ENCRYPTED_VCON = True
+
 default_options = {
     "path": "/data/vcons",
     "organize_by_date": True,

@@ -2,6 +2,7 @@ import os
 import threading
 import time
 
+from lib.encrypted_vcon import is_encrypted_vcon
 from lib.vcon_redis import VconRedis
 from lib.logging_utils import init_logger
 from lib.metrics import record_histogram
@@ -10,6 +11,10 @@ import requests
 from requests.adapters import HTTPAdapter
 
 logger = init_logger(__name__)
+
+# This storage writes an encrypted vCon (core-04 section 5.4) without reading
+# or changing any member. Storages without this flag are skipped for one.
+ACCEPTS_ENCRYPTED_VCON = True
 
 default_options = {
     "webhook-urls": [],
@@ -52,7 +57,7 @@ def save(vcon_uuid, opts=default_options):
 
     json_dict = vCon.to_dict()
 
-    if json_dict.get("vcon") == "0.0.1" or "vcon" not in json_dict:
+    if not is_encrypted_vcon(json_dict) and (json_dict.get("vcon") == "0.0.1" or "vcon" not in json_dict):
         json_dict["vcon"] = "0.3.0"
 
     headers = opts.get("headers", {})

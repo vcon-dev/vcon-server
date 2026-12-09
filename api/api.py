@@ -22,13 +22,15 @@ storage backend again.
 
 import os
 import re
+import time
 import traceback
-from typing import Annotated, Dict, List, Optional, Union
+from typing import Annotated, Any, Dict, List, Optional, Tuple, Union
 from uuid import UUID
 from datetime import datetime
 
 import yaml
-from fastapi import FastAPI, HTTPException, Query, Security, APIRouter, Request
+from fastapi import Body, FastAPI, HTTPException, Query, Security, APIRouter, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.security.api_key import APIKeyHeader
@@ -39,13 +41,14 @@ from playhouse.postgres_ext import (
     PostgresqlExtDatabase,
     UUIDField,
 )
-from pydantic import BaseModel, ConfigDict, PrivateAttr, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationError, field_validator, model_validator
 from starlette.status import HTTP_403_FORBIDDEN
 from starlette.concurrency import run_in_threadpool
 
 from config import Configuration
 from dlq_utils import get_ingress_list_dlq_name, get_storage_dlq_name
 from lib.context_utils import store_context_async, extract_otel_trace_context
+from lib.encrypted_vcon import encrypted_vcon_errors, encrypted_vcon_uuid, is_encrypted_vcon
 from lib.logging_utils import init_logger
 from lib.metrics import increment_counter
 from lib.queue import VconQueue
@@ -450,6 +453,49 @@ class Vcon(BaseModel):
         return self
 
 
+def parse_inbound_vcon(body: Dict[str, Any]) -> Tuple[str, dict, int, bool]:
+    """Validate a POSTed vCon and return what to store.
+
+    A body with both ``ciphertext`` and ``recipients`` is the encrypted form
+    (draft-ietf-vcon-vcon-core-04 section 5.4). Its JWE shape is checked and it
+    is stored exactly as sent: the server cannot decrypt it and must not
+    modify any member. It has no readable ``created_at``, so its sorted-set
+    score is the time the server received it. Any other body is validated as
+    an unsigned :class:`Vcon`, exactly as when ``Vcon`` was the route's body
+    parameter.
+
+    Returns:
+        ``(uuid, stored_dict, sorted_set_score, encrypted)``
+
+    Raises:
+        RequestValidationError: 422, in FastAPI's body-validation format.
+    """
+    if is_encrypted_vcon(body):
+        errors = encrypted_vcon_errors(body)
+        if errors:
+            raise RequestValidationError(
+                [
+                    {"type": "encrypted_vcon", "loc": ("body", *loc), "msg": f"encrypted vCon: {msg}"}
+                    for loc, msg in errors
+                ],
+                body=body,
+            )
+        return encrypted_vcon_uuid(body), body, int(time.time()), True
+    try:
+        inbound_vcon = Vcon.model_validate(body)
+    except ValidationError as e:
+        raise RequestValidationError(
+            [{**err, "loc": ("body", *err["loc"])} for err in e.errors(include_url=False)],
+            body=body,
+        ) from e
+    return (
+        str(inbound_vcon.uuid),
+        inbound_vcon.to_stored_dict(),
+        int(inbound_vcon.created_at.timestamp()),
+        False,
+    )
+
+
 if VCON_STORAGE:
     class VConPeeWee(Model):
         """Peewee model for PostgreSQL storage of vCons.
@@ -537,9 +583,14 @@ async def sync_vcon_from_storage(vcon_uuid: UUID) -> Optional[dict]:
             # spec before caching or returning so Redis and API clients never see
             # legacy field names or JSON-string bodies — mirrors the
             # VconRedis.get_vcon storage-fallback path.
+            # An encrypted vCon is left untouched (see lib.encrypted_vcon).
             VconRedis._enforce_spec_on_write(vcon)
             # Store the vCon back in Redis with expiration
             await cache_vcon_in_redis(f"vcon:{str(vcon_uuid)}", vcon)
+            if is_encrypted_vcon(vcon):
+                # No readable created_at. Its sorted-set entry (score: the
+                # receive time) was added on POST and the set does not expire.
+                return vcon
             # Add to sorted set for timestamp-based retrieval
             created_at = datetime.fromisoformat(vcon["created_at"])
             timestamp = int(created_at.timestamp())
@@ -797,7 +848,7 @@ async def search_vcons(
     tags=["vcon"],
 )
 async def post_vcon(
-    inbound_vcon: Vcon,
+    inbound_vcon: Annotated[Dict[str, Any], Body(description="An unsigned vCon, or an encrypted vCon (core-04 section 5.4)")],
     ingress_lists: Optional[List[str]] = Query(None, description="Optional list of ingress queues to add the vCon to")
 ) -> JSONResponse:
     """Store a new vCon in the system.
@@ -805,6 +856,8 @@ async def post_vcon(
     Stores the vCon in Redis and indexes it for searching. The vCon is added to a sorted
     set for timestamp-based retrieval and indexed by party information for searching.
     Optionally adds the vCon UUID to specified ingress lists for immediate processing.
+    An encrypted vCon is stored exactly as sent and not party-indexed (see
+    :func:`parse_inbound_vcon`).
 
     Args:
         inbound_vcon: The vCon to store
@@ -816,27 +869,26 @@ async def post_vcon(
     Raises:
         HTTPException: If there is an error storing the vCon
     """
+    vcon_uuid_str, dict_vcon, timestamp, encrypted = parse_inbound_vcon(inbound_vcon)
     try:
         context = extract_otel_trace_context()
         
-        dict_vcon = inbound_vcon.to_stored_dict()
-        key = f"vcon:{str(dict_vcon['uuid'])}"
-        timestamp = int(inbound_vcon.created_at.timestamp())
+        key = f"vcon:{vcon_uuid_str}"
 
-        logger.debug(f"Storing vCon {inbound_vcon.uuid} ({len(dict_vcon)} bytes)")
+        logger.debug(f"Storing vCon {vcon_uuid_str} ({len(dict_vcon)} bytes)")
         await cache_vcon_in_redis(key, dict_vcon)
 
-        logger.debug(f"Adding vCon {inbound_vcon.uuid} to sorted set")
+        logger.debug(f"Adding vCon {vcon_uuid_str} to sorted set")
         await add_vcon_to_set(key, timestamp)
 
-        logger.debug(f"Indexing vCon {inbound_vcon.uuid}")
-        await index_vcon_parties(str(inbound_vcon.uuid), dict_vcon["parties"])
+        if not encrypted:
+            logger.debug(f"Indexing vCon {vcon_uuid_str}")
+            await index_vcon_parties(vcon_uuid_str, dict_vcon["parties"])
 
         # Add to ingress lists if specified
         if ingress_lists:
-            vcon_uuid_str = str(inbound_vcon.uuid)
             for ingress_list in ingress_lists:
-                logger.debug(f"Adding vCon {inbound_vcon.uuid} to ingress list {ingress_list}")
+                logger.debug(f"Adding vCon {vcon_uuid_str} to ingress list {ingress_list}")
                 # Store context BEFORE adding to ingress list to avoid race condition
                 # The conserver might pick up the vCon before context is stored
                 if context:
@@ -848,7 +900,7 @@ async def post_vcon(
                 )
 
         try:
-            vcon_hook.on_vcon_created(str(inbound_vcon.uuid), dict_vcon, ingress_lists)
+            vcon_hook.on_vcon_created(vcon_uuid_str, dict_vcon, ingress_lists)
         except Exception:
             pass
 
@@ -872,7 +924,7 @@ async def post_vcon(
 )
 async def external_ingress_vcon(
     request: Request,
-    inbound_vcon: Vcon,
+    inbound_vcon: Annotated[Dict[str, Any], Body(description="An unsigned vCon, or an encrypted vCon (core-04 section 5.4)")],
     ingress_list: str = Query(
         ..., description="Name of the ingress list to add the vCon to"
     ),
@@ -891,7 +943,8 @@ async def external_ingress_vcon(
     - Multiple API keys can be configured for the same ingress list
 
     The submitted vCon is stored, indexed, and automatically queued for processing
-    in the specified ingress list.
+    in the specified ingress list. An encrypted vCon is stored exactly as sent
+    and not party-indexed (see :func:`parse_inbound_vcon`).
 
     Args:
         request: FastAPI Request object for accessing headers
@@ -911,6 +964,10 @@ async def external_ingress_vcon(
         Headers: x-conserver-api-token: partner-specific-key
         Body: {vCon JSON data}
     """
+    # The body is validated before the API key, as when FastAPI validated the
+    # Vcon body parameter before this handler ran.
+    vcon_uuid_str, dict_vcon, timestamp, encrypted = parse_inbound_vcon(inbound_vcon)
+
     # Extract API key from request headers and validate for this specific ingress list
     api_key = request.headers.get(CONSERVER_HEADER_NAME)
     validate_ingress_api_key(ingress_list, api_key)
@@ -918,24 +975,22 @@ async def external_ingress_vcon(
     try:
         context = extract_otel_trace_context()
         
-        dict_vcon = inbound_vcon.to_stored_dict()
-        key = f"vcon:{str(dict_vcon['uuid'])}"
-        timestamp = int(inbound_vcon.created_at.timestamp())
+        key = f"vcon:{vcon_uuid_str}"
 
         logger.debug(
-            f"Storing vCon {inbound_vcon.uuid} ({len(dict_vcon)} bytes) via external ingress"
+            f"Storing vCon {vcon_uuid_str} ({len(dict_vcon)} bytes) via external ingress"
         )
         await cache_vcon_in_redis(key, dict_vcon)
 
-        logger.debug(f"Adding vCon {inbound_vcon.uuid} to sorted set")
+        logger.debug(f"Adding vCon {vcon_uuid_str} to sorted set")
         await add_vcon_to_set(key, timestamp)
 
-        logger.debug(f"Indexing vCon {inbound_vcon.uuid}")
-        await index_vcon_parties(str(inbound_vcon.uuid), dict_vcon["parties"])
+        if not encrypted:
+            logger.debug(f"Indexing vCon {vcon_uuid_str}")
+            await index_vcon_parties(vcon_uuid_str, dict_vcon["parties"])
 
         # Always add to the specified ingress list (required for this endpoint)
-        vcon_uuid_str = str(inbound_vcon.uuid)
-        logger.debug(f"Adding vCon {inbound_vcon.uuid} to ingress list {ingress_list}")
+        logger.debug(f"Adding vCon {vcon_uuid_str} to ingress list {ingress_list}")
         # Store context BEFORE adding to ingress list to avoid race condition
         # The conserver might pick up the vCon before context is stored
         if context:
@@ -947,11 +1002,11 @@ async def external_ingress_vcon(
         )
 
         logger.info(
-            f"Successfully stored vCon {inbound_vcon.uuid} and added to ingress list {ingress_list}"
+            f"Successfully stored vCon {vcon_uuid_str} and added to ingress list {ingress_list}"
         )
 
         try:
-            vcon_hook.on_vcon_created(str(inbound_vcon.uuid), dict_vcon, [ingress_list])
+            vcon_hook.on_vcon_created(vcon_uuid_str, dict_vcon, [ingress_list])
         except Exception:
             pass
 
@@ -1368,6 +1423,9 @@ async def index_vcon(uuid: UUID) -> None:
     """
     key = f"vcon:{uuid}"
     vcon = await json_get_async(redis_async, key)
+    if is_encrypted_vcon(vcon):
+        # Nothing readable to index; its sorted-set entry was added on POST.
+        return
     created_at = datetime.fromisoformat(vcon["created_at"])
     timestamp = int(created_at.timestamp())
     vcon_uuid = vcon["uuid"]

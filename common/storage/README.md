@@ -61,6 +61,17 @@ data = storage.get(vcon_id)
 
 All storage operations are automatically logged with timing metrics using the `@log_metrics` decorator. This provides visibility into storage performance and helps with monitoring and debugging.
 
+## Encrypted vCons
+
+An encrypted vCon (draft-ietf-vcon-vcon-core-04 section 5.4) has no readable
+`parties`, `dialog`, `analysis`, `created_at` or other member, and the server
+must not modify it. The conserver therefore saves it only to storage modules
+that set `ACCEPTS_ENCRYPTED_VCON = True`, which store it without reading its
+members: `file`, `postgres`, `redis_storage`, `s3`, `sftp` and `webhook`. Every
+other module, including any third-party one, is skipped for an encrypted vCon
+(logged at INFO, counted with outcome `skipped`) rather than failing into the
+storage DLQ.
+
 ## Adding New Storage Backends
 
 To add a new storage backend:

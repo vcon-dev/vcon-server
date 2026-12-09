@@ -30,6 +30,8 @@ import copy
 import json
 from typing import Any, Dict
 
+from lib.encrypted_vcon import is_encrypted_vcon
+
 # Spec name → legacy name. Inverse of lib.vcon_compat._TOP_LEVEL_RENAMES.
 _TOP_LEVEL_SPEC_TO_LEGACY = {
     "amended": "appended",
@@ -122,7 +124,9 @@ def to_legacy(vcon_dict: Dict[str, Any], target_version: str) -> Dict[str, Any]:
             f"Unsupported egress_format_version {target_version!r}; "
             f"supported: {sorted(SUPPORTED_VERSIONS)}"
         )
-    if not isinstance(vcon_dict, dict):
+    # An encrypted vCon has no readable members to convert, and the server
+    # must not modify any (see lib.encrypted_vcon).
+    if not isinstance(vcon_dict, dict) or is_encrypted_vcon(vcon_dict):
         return vcon_dict
 
     out = copy.deepcopy(vcon_dict)
