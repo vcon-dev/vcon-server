@@ -1,3 +1,4 @@
+import io
 import os
 import paramiko
 import json
@@ -31,14 +32,7 @@ def save(
     transport = paramiko.Transport((opts["url"], opts["port"]))
     transport.connect(username=opts["username"], password=opts["password"])
 
-    class SFTPClient(paramiko.SFTPClient):
-        def __init__(self, *args, **kwargs):
-            super(SFTPClient, self).__init__(*args, **kwargs)
-
-        def putfo(self, fo, remotepath, callback=None, confirm=True):
-            return self.putfo(fo, remotepath, callback, confirm)
-
-    sftp = SFTPClient.from_transport(transport)
+    sftp = paramiko.SFTPClient.from_transport(transport)
     # Upload the vCon to the SFTP site
     try:
         vcon_redis = VconRedis()
@@ -47,7 +41,7 @@ def save(
         if opts["add_timestamp_to_filename"]:
             filename += f"_{datetime.now().isoformat()}"
         filename += f".{opts['extension']}"
-        sftp.putfo(vcon.dumps(), os.path.join(opts["path"], filename))
+        sftp.putfo(io.BytesIO(vcon.dumps().encode("utf-8")), os.path.join(opts["path"], filename))
         logger.info(f"sftp storage plugin: uploaded vCon: {vcon_uuid} to {opts['url']}")
     except Exception as e:
         logger.error(
@@ -74,19 +68,21 @@ def get(vcon_uuid: str, opts=default_options) -> Optional[dict]:
             ext = opts["extension"]
             matching_files = [f for f in files if f.startswith(base_name) and f.endswith(f".{ext}")]
             
-            if not matching_files:
-                return None
-                
-            # Get the most recent file
-            latest_file = max(matching_files)
-            
-            # Create a temporary file to store the content
-            import tempfile
-            with tempfile.NamedTemporaryFile() as temp_file:
-                sftp.get(os.path.join(opts["path"], latest_file), temp_file.name)
-                with open(temp_file.name, 'r') as f:
-                    return json.loads(f.read())
-                    
+            # The file name doesn't contain the UUID, so look into the files,
+            # most recent first
+            for file_name in sorted(matching_files, reverse=True):
+                content = io.BytesIO()
+                sftp.getfo(os.path.join(opts["path"], file_name), content)
+                try:
+                    vcon = json.loads(content.getvalue())
+                except ValueError:
+                    logger.warning(f"sftp storage plugin: {file_name} is not a JSON file, skipping it")
+                    continue
+                if isinstance(vcon, dict) and vcon.get("uuid") == str(vcon_uuid):
+                    return vcon
+
+            return None
+
         finally:
             sftp.close()
             transport.close()
