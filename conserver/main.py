@@ -533,10 +533,12 @@ class VconChainRequest:
             for tracer_name in config["tracers"]:
                 tracer = config["tracers"][tracer_name]
                 tracer_options = tracer.get("options")
+                tracer_module_name = tracer.get("module")
                 try:
                     tracer_started = time.time()
                     logger.debug("Processing tracer %s for vCon: %s", tracer_name, self.vcon_id)
-                    tracer_module_name = tracer["module"]
+                    if not tracer_module_name:
+                        raise ValueError(f"Tracer {tracer_name} has no module configured")
                     if tracer_module_name not in imported_modules:
                         logger.debug("Importing module %s for tracer %s", tracer_module_name, tracer_name)
                         tracer_pip_name = tracer.get("pip_name")  # Optional pip package name from config
@@ -565,7 +567,7 @@ class VconChainRequest:
                         str(e),
                         exc_info=True
                     )
-                    if "dlq_vcon_on_error" in tracer_options and tracer_options["dlq_vcon_on_error"]:
+                    if tracer_options and tracer_options.get("dlq_vcon_on_error"):
                         raise
 
     def _process_link(self, links: list[str], link_index: int) -> bool:
