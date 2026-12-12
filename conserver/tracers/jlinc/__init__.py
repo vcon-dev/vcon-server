@@ -100,7 +100,7 @@ def run(
 
         sender_short_name = system_short_name
         recipient_short_name = system_short_name
-        if link_index >= 0:
+        if link_index > 0:
             sender_short_name = f"{_sanitize(opts['system_prefix'])}-{_sanitize(links[link_index-1])}@{domain}"
             _set_entity(sender_short_name)
         if link_index < len(links)-1:

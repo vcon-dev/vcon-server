@@ -68,7 +68,7 @@ def test_run_success(mock_redis_with_vcon, mock_post, sample_vcon):
         out_vcon_uuid="test-uuid",
         tracer_name="jlinc",
         links=["webhook_store_call_log"],
-        link_index=0,
+        link_index=-1,
     )
 
     assert result is True
@@ -76,3 +76,29 @@ def test_run_success(mock_redis_with_vcon, mock_post, sample_vcon):
     assert "vcontest-system@vcon.local" in jlinc_module.entities
     assert "vcontest-webhook_store_call_log@vcon.local" in jlinc_module.entities
 
+
+@pytest.mark.parametrize(
+    ("link_index", "sender", "recipient"),
+    [(0, "system", "second"), (1, "first", "third"), (2, "second", "system")],
+)
+def test_sender_and_recipient_follow_the_chain(mock_redis_with_vcon, link_index, sender, recipient):
+    def respond(url, headers, json):
+        response = MagicMock()
+        if url.endswith("entity/domains/get"):
+            response.json.return_value = ["vcon.local"]
+        else:
+            response.json.return_value = {"didDoc": {"id": "did"}, "created": {"eventId": "event"}}
+        return response
+
+    with patch("tracers.jlinc.requests.post", side_effect=respond) as mock_post:
+        jlinc_module.run(
+            in_vcon_uuid="test-uuid",
+            out_vcon_uuid="test-uuid",
+            tracer_name="jlinc",
+            links=["first", "second", "third"],
+            link_index=link_index,
+        )
+
+    event = mock_post.call_args.kwargs["json"]
+    assert event["senderShortName"] == f"vcontest-{sender}@vcon.local"
+    assert event["recipientShortName"] == f"vcontest-{recipient}@vcon.local"

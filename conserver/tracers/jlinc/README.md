@@ -8,7 +8,7 @@ The JLINC link requires the following configuration options:
 
 ```yaml
 jlinc:
-  module: links.jlinc
+  module: tracers.jlinc
   ingress-lists: []
   egress-lists: []
   options:

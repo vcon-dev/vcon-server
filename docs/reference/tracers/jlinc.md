@@ -62,7 +62,7 @@ Sender and recipient depend on the position in the chain, where `links` is the c
 | Call | Sender | Recipient |
 |---|---|---|
 | Before the first link | system | `links[0]` |
-| After the first link | `links[-1]`, the last link in the list | `links[1]`, or system for a one-link chain |
+| After the first link | system | `links[1]`, or system for a one-link chain |
 | After link `i` | `links[i-1]` | `links[i+1]` |
 | After the last link | `links[n-2]` | system |
 
