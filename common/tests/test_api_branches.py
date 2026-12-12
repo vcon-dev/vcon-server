@@ -217,6 +217,16 @@ async def test_search_vcons_validates_params_and_supports_union_intersection_and
 
 
 @pytest.mark.asyncio
+async def test_search_vcons_is_empty_when_one_term_has_no_matches(redis_async):
+    index = {"tel:123": ["a", "b"], "mailto:person@example.com": ["b"]}
+    redis_async.smembers.side_effect = lambda key: index.get(key, [])
+
+    assert await api.search_vcons(tel="123", mailto="person@example.com", name=None) == ["b"]
+    assert await api.search_vcons(tel="123", mailto=None, name="Nobody") == []
+    assert await api.search_vcons(tel="123", mailto="person@example.com", name="Nobody") == []
+
+
+@pytest.mark.asyncio
 async def test_delete_vcon_continues_through_partial_failures(redis_async):
     vcon_uuid = uuid4()
     redis_async.delete.side_effect = RuntimeError("redis delete failed")

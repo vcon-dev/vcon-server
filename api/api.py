@@ -726,9 +726,14 @@ async def search_vcons(
             name_keys.update(f"vcon:{uuid}" for uuid in uuids)
 
         if search_terms > 1:
-            # Take intersection of all non-empty sets
+            # Take the intersection of the sets of all given terms. A term
+            # without matches makes the result empty.
             logger.debug(f"Search terms: tel={tel}, mailto={mailto}, name={name}")
-            named_sets = [s for s in [name_keys, tel_keys, mailto_keys] if s]
+            named_sets = [
+                keys
+                for term, keys in [(name, name_keys), (tel, tel_keys), (mailto, mailto_keys)]
+                if term
+            ]
             logger.debug(f"Named sets: {named_sets}")
             keys = set.intersection(*named_sets)
             logger.debug(f"Intersection result: {len(keys)} matches")
