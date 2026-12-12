@@ -158,7 +158,7 @@ chains:
 
 The first stage has no storage, so the vCon exists only in Redis until the second stage saves it. The TTL set at intake covers the whole pipeline. See [body TTLs](../concepts/vcon-lifecycle.md#track-the-body-ttl).
 
-An egress list that no chain reads waits for `GET /vcon/egress`, which pops from the tail, so the newest ids come out first. A remote server can pull the same list with a [follower](yaml-configuration.md#pull-from-another-server).
+An egress list that no chain reads waits for `GET /vcon/egress`, which pops from the head, so the oldest ids come out first. A remote server can pull the same list with a [follower](yaml-configuration.md#pull-from-another-server).
 
 ## Store a vCon with no links
 

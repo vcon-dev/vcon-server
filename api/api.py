@@ -588,7 +588,8 @@ async def get_vcon_egress(
     try:
         vcon_uuids = []
         for _ in range(limit):
-            vcon_uuid = await redis_async.rpop(egress_list)
+            # Queues are filled with RPUSH, so the oldest id is at the head
+            vcon_uuid = await redis_async.lpop(egress_list)
             if vcon_uuid:
                 vcon_uuids.append(vcon_uuid)
         return JSONResponse(content=vcon_uuids)
