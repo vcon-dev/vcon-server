@@ -2,8 +2,8 @@
 
 Intended to upload each vCon as a file to an SFTP server.
 
-!!! warning "This adapter does not work as written"
-    `save` fails on every upload, and `paramiko` is not in any dependency group. See [Check the known problems](#check-the-known-problems).
+!!! warning "`paramiko` is not installed"
+    `paramiko` is not in any dependency group. Install it before you use this adapter. See also [Check the known problems](#check-the-known-problems).
 
 Module: `storage.sftp`. Needs `paramiko`, which `pyproject.toml` and `uv.lock` do not include, so the module will not import in any image.
 
@@ -46,7 +46,7 @@ The adapter reads every key directly, so all of them except `name` are required 
 
 ## Read a vCon
 
-`get` ignores the requested UUID. It lists `path`, keeps files that start with `filename` and end with the extension, and returns the one with the greatest name. It returns `None` when nothing matches or on any error.
+`get` lists `path` and keeps files that start with `filename` and end with the extension. The file names do not contain the UUID, so it downloads the files from the greatest name down until one holds the requested vCon. This is slow in a directory with many files. It returns `None` when nothing matches or on any error.
 
 ## Delete a vCon
 
@@ -58,6 +58,4 @@ Any exception raises, so the server moves the vCon to the [storage DLQ](index.md
 
 ## Check the known problems
 
-- The local `SFTPClient` subclass overrides `putfo` with a method that calls itself, so each upload ends in `RecursionError`. The value passed is also a string, where paramiko expects a file object.
-- `get` can return a different vCon from the one requested. Under the [storage fallback](index.md#read-a-vcon-back-from-storage) that record would be served as the requested vCon.
 - With `add_timestamp_to_filename` off, every vCon writes to the same file name.
