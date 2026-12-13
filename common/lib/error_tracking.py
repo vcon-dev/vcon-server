@@ -9,7 +9,8 @@ from sentry_sdk.integrations.logging import LoggingIntegration
 def init_sentry():
     sentry_sdk.init(
         dsn=os.environ["SENTRY_DSN"],
-        environment=os.environ["ENV"],
+        # Unset, Sentry falls back to SENTRY_ENVIRONMENT, then "production".
+        environment=os.environ.get("ENV") or None,
         # Tag every event with the build commit so a regression can be
         # bisected to a specific deploy. Unset releases are fine — Sentry
         # treats the field as optional.
