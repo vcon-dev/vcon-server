@@ -207,19 +207,19 @@ chains:
 | `ingress_lists` | To run at all | Redis lists the workers read for this chain |
 | `storages` | No | Storage names to write when the links finish |
 | `egress_lists` | No | Redis lists that receive the vCon UUID when the links finish |
+| `enabled` | No | `0` or `false` stops the chain: the workers no longer read its ingress lists, and vCons wait there. Default: enabled |
 
 These rules follow from the code:
 
 - Each entry under `links` must be a plain name. An inline mapping such as `- analyze: {model: gpt-4}` raises `TypeError` and sends the vCon to the dead letter queue. To vary options, define a second link.
-- If two chains name the same ingress list, the chain defined last takes it.
+- If two chains name the same ingress list, the enabled chain defined last takes it, and the worker logs an error.
 - A link that returns nothing halts the chain. The vCon then skips egress lists and storage.
 - Egress lists fill before storage runs. A storage failure does not fail the chain: that vCon goes to `DLQ:storage:<backend>`.
 
-Three keys that appear in older examples do nothing:
+Two keys that appear in older examples do nothing:
 
 | Key | What the code does |
 |---|---|
-| `enabled` | Never reads it. `enabled: 0` does not stop a chain. To stop one, remove its `ingress_lists` |
 | `timeout` | Writes it to a debug log and enforces nothing |
 | `tracers` | Never reads it on a chain. See [tracers](#add-tracers) |
 

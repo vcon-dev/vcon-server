@@ -695,8 +695,16 @@ class VconChainRequest:
                 raise
 
 
+# Ingress lists already reported as shared. The map is rebuilt for every vCon, so each clash is
+# logged once per process.
+_reported_shared_ingress_lists = set()
+
+
 def get_ingress_chain_map() -> IngressChainMap:
     """Build a mapping of ingress lists to their chain configurations.
+
+    A chain with a falsy ``enabled`` is left out, so nothing is read from its ingress lists.
+    If two chains name the same ingress list, the last one takes it and an error is logged.
 
     Returns:
         Dict mapping ingress list names to their chain configurations
@@ -704,7 +712,18 @@ def get_ingress_chain_map() -> IngressChainMap:
     chains = config.get("chains", {})
     ingress_details = {}
     for chain_name, chain_config in chains.items():
+        if not chain_config.get("enabled", True):
+            continue
         for ingress_list in chain_config.get("ingress_lists", []):
+            previous = ingress_details.get(ingress_list)
+            if previous is not None and previous["name"] != chain_name:
+                clash = (ingress_list, previous["name"], chain_name)
+                if clash not in _reported_shared_ingress_lists:
+                    _reported_shared_ingress_lists.add(clash)
+                    logger.error(
+                        "Ingress list %s is used by chains %s and %s, only %s will run",
+                        ingress_list, previous["name"], chain_name, chain_name,
+                    )
             ingress_details[ingress_list] = {"name": chain_name, **chain_config}
     return ingress_details
 
