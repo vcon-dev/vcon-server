@@ -32,6 +32,8 @@ present, the spec field wins and the legacy field is dropped.
 
 from typing import Any, Dict, List
 
+from lib.encrypted_vcon import is_encrypted_vcon
+
 
 _TOP_LEVEL_RENAMES = {
     "appended": "amended",
@@ -80,7 +82,8 @@ def normalize_legacy_fields(vcon_dict: Dict[str, Any]) -> Dict[str, Any]:
 
     Returns the same dict for convenience.
     """
-    if not isinstance(vcon_dict, dict):
+    # An encrypted vCon is never rewritten (see lib.encrypted_vcon).
+    if not isinstance(vcon_dict, dict) or is_encrypted_vcon(vcon_dict):
         return vcon_dict
 
     for old, new in _TOP_LEVEL_RENAMES.items():

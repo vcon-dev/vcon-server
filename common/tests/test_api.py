@@ -297,3 +297,43 @@ def test_dlq_reprocess_empty_dlq_skips_enqueue_counter():
             assert response.json() == 0
 
     mock_counter.assert_not_called()
+
+
+@pytest.mark.anyio
+def test_encrypted_vcon_lifecycle():
+    # draft-ietf-vcon-vcon-core-05 section 6.3, through real Redis: POST /vcon/encrypted
+    # and GET /vcon/{uuid} answer with the bytes that were sent, GET /vcons with the same
+    # members, and GET /vcon lists it under the time it was received.
+    import uuid as uuid_lib
+
+    vcon_uuid = str(uuid_lib.uuid4())
+    encrypted = {
+        "protected": "eyJhbGciOiJSU0EtT0FFUCIsImVuYyI6IkEyNTZDQkMtSFM1MTIifQ",
+        "unprotected": {"cty": "application/vcon", "uuid": vcon_uuid.replace("-", "").upper()},
+        "recipients": [{"encrypted_key": "UGhJT0d4bVp2QmZsZkxzb1Q3d2Z0aXJ1WmJ6Uk1fSWQ"}],
+        "iv": "AxY8DCtDaGlsbGljb3RoZQ",
+        "ciphertext": "kZ3lW1n0Qb6Xr5mJr0zXy1o3rT2rC4b0F6vJm9L1a8Q-_x7YpH2sK3dN5e",
+        "tag": "Mz-VPPyU4RlcuYv1IwIvzw",
+    }
+    sent = (json.dumps(encrypted, indent=4) + "\n").encode()
+    since = datetime.now().isoformat()
+    with TestClient(api.app, headers={CONSERVER_HEADER_NAME: CONSERVER_API_TOKEN}) as client:
+        response = client.post("/vcon/encrypted", content=sent, headers={"Content-Type": "application/json"})
+        assert response.status_code == 201, response.text
+        assert response.content == sent
+        try:
+            response = client.get(f"/vcon/{vcon_uuid}")
+            assert response.status_code == 200
+            assert response.content == sent
+            response = client.get(f"/vcons?vcon_uuids={vcon_uuid}")
+            assert response.status_code == 200
+            assert response.json() == [encrypted]
+            response = client.get(f"/vcon?since={since}")
+            assert response.status_code == 200
+            assert vcon_uuid in response.json()
+            # The unsigned route still refuses it, and says where it goes.
+            response = client.post("/vcon", json=encrypted)
+            assert response.status_code == 422
+            assert "POST /vcon/encrypted" in response.json()["detail"][0]["msg"]
+        finally:
+            assert client.delete(f"/vcon/{vcon_uuid}").status_code == 204

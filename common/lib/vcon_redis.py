@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Any, Optional
 from config import Configuration
+from lib.encrypted_vcon import encrypted_vcon_uuid, is_encrypted_vcon
 from lib.logging_utils import init_logger
 from lib.metrics import increment_counter
 from lib.vcon_compat import normalize_legacy_fields
@@ -69,7 +70,12 @@ class VconRedis:
         ``purpose``, top-level ``appended`` → ``amended``,
         ``must_support`` → ``critical``) that mirror what
         :func:`normalize_legacy_fields` applies on the read path.
+
+        An encrypted vCon is returned untouched: the server cannot read it
+        and must not modify any member (see :mod:`lib.encrypted_vcon`).
         """
+        if is_encrypted_vcon(vcon_dict):
+            return vcon_dict
         # Rename legacy field names before the rest of the enforcement
         # so subsequent loops operate on spec-named entries.
         normalize_legacy_fields(vcon_dict)
@@ -188,11 +194,14 @@ class VconRedis:
             ttl (Optional[int]): Time-to-live in seconds. If None, existing expiry is retained; new keys are persistent.
                 Use DEFAULT_TTL for the configured default expiry.
         """
-        key = f"vcon:{vcon_dict['uuid']}"
+        vcon_id = (
+            encrypted_vcon_uuid(vcon_dict) if is_encrypted_vcon(vcon_dict) else vcon_dict["uuid"]
+        )
+        key = f"vcon:{vcon_id}"
         self._enforce_spec_on_write(vcon_dict)
         json_set(redis, key, vcon_dict, ttl)
         if ttl is not None:
-            logger.debug(f"Set TTL of {ttl}s on vCon {vcon_dict['uuid']}")
+            logger.debug(f"Set TTL of {ttl}s on vCon {vcon_id}")
 
     def get_vcon_dict(self, vcon_id: str) -> Optional[dict]:
         """Retrieve a vCon dict by id, falling back to storage on a Redis miss.
@@ -302,11 +311,14 @@ class VconRedis:
             ttl (Optional[int]): Time-to-live in seconds. If None, existing expiry is retained; new keys are persistent.
                 Use DEFAULT_TTL for the configured default expiry.
         """
-        key = f"vcon:{vcon_dict['uuid']}"
+        vcon_id = (
+            encrypted_vcon_uuid(vcon_dict) if is_encrypted_vcon(vcon_dict) else vcon_dict["uuid"]
+        )
+        key = f"vcon:{vcon_id}"
         self._enforce_spec_on_write(vcon_dict)
         await json_set_async(redis_async, key, vcon_dict, ttl)
         if ttl is not None:
-            logger.debug(f"Set TTL of {ttl}s on vCon {vcon_dict['uuid']}")
+            logger.debug(f"Set TTL of {ttl}s on vCon {vcon_id}")
 
     async def set_expiry_async(self, redis_async, vcon_id: str, ttl: int) -> bool:
         """Asynchronously sets or updates the TTL on an existing vCon.

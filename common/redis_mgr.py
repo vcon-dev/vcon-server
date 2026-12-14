@@ -69,7 +69,11 @@ def json_get(client, key):
 
 async def json_set_async(client, key, value, ttl=None):
     """Async counterpart of json_set using the caller's client/event loop."""
-    payload = json.dumps(value, allow_nan=False)
+    return await json_text_set_async(client, key, json.dumps(value, allow_nan=False), ttl)
+
+
+async def json_text_set_async(client, key, payload, ttl=None):
+    """Store a document that is already JSON text, exactly as given. Expiry as in json_set."""
     if ttl is None:
         return await client.set(key, payload, keepttl=True)
     if ttl > 0:

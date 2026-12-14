@@ -1,0 +1,367 @@
+{
+  "components": {
+    "schemas": {
+      "DialogEntry": {
+        "additionalProperties": true,
+        "description": "A single dialog entry within a vCon.",
+        "properties": {
+          "alg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alg"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "mimetype": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mimetype"
+          },
+          "parties": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parties"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "DialogEntry",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "PartyEntry": {
+        "additionalProperties": true,
+        "description": "A single party entry within a vCon.",
+        "properties": {
+          "tel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tel"
+          }
+        },
+        "title": "PartyEntry",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "Vcon": {
+        "additionalProperties": true,
+        "description": "Pydantic model representing a vCon (Voice Conversation) record.\n\nAttributes:\n    vcon: The vCon version identifier\n    uuid: Unique identifier for the vCon\n    created_at: Timestamp when the vCon was created\n    subject: Optional subject/title of the conversation\n    redacted: Dictionary of redacted content\n    appended: Optional dictionary of appended content\n    group: List of group metadata\n    parties: List of conversation participants\n    dialog: List of conversation entries\n    analysis: List of analysis results\n    attachments: List of attached files/content",
+        "properties": {
+          "analysis": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Analysis",
+            "type": "array"
+          },
+          "appended": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appended"
+          },
+          "attachments": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dialog": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DialogEntry"
+            },
+            "title": "Dialog",
+            "type": "array"
+          },
+          "group": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Group",
+            "type": "array"
+          },
+          "parties": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PartyEntry"
+            },
+            "title": "Parties",
+            "type": "array"
+          },
+          "redacted": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Redacted",
+            "type": "object"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          },
+          "vcon": {
+            "title": "Vcon",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vcon",
+          "uuid",
+          "created_at"
+        ],
+        "title": "Vcon",
+        "type": "object"
+      }
+    }
+  },
+  "paths": {
+    "/vcon": {
+      "post": {
+        "description": "Store a new vCon in the system",
+        "operationId": "post_vcon_vcon_post",
+        "parameters": [
+          {
+            "description": "Optional list of ingress queues to add the vCon to",
+            "in": "query",
+            "name": "ingress_lists",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional list of ingress queues to add the vCon to",
+              "title": "Ingress Lists"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Vcon"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vcon"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Create a new vCon",
+        "tags": [
+          "vcon"
+        ]
+      }
+    },
+    "/vcon/external-ingress": {
+      "post": {
+        "description": "Endpoint for external partners and 3rd party systems to submit vCons with limited API access. Requires ingress-specific authentication for secure isolation.",
+        "operationId": "external_ingress_vcon_vcon_external_ingress_post",
+        "parameters": [
+          {
+            "description": "Name of the ingress list to add the vCon to",
+            "in": "query",
+            "name": "ingress_list",
+            "required": true,
+            "schema": {
+              "description": "Name of the ingress list to add the vCon to",
+              "title": "Ingress List",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Vcon"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit external vCon from 3rd party systems",
+        "tags": [
+          "external"
+        ]
+      }
+    }
+  }
+}

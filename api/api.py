@@ -22,13 +22,15 @@ storage backend again.
 
 import os
 import re
+import time
 import traceback
-from typing import Annotated, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Optional
 from uuid import UUID
 from datetime import datetime
 
 import yaml
 from fastapi import FastAPI, HTTPException, Query, Security, APIRouter, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.security.api_key import APIKeyHeader
@@ -46,13 +48,14 @@ from starlette.concurrency import run_in_threadpool
 from config import Configuration
 from dlq_utils import get_ingress_list_dlq_name, get_storage_dlq_name
 from lib.context_utils import store_context_async, extract_otel_trace_context
+from lib.encrypted_vcon import EncryptedVconError, is_encrypted_vcon, load_encrypted_vcon
 from lib.logging_utils import init_logger
 from lib.metrics import increment_counter
 from lib.queue import VconQueue
 from lib.vcon_redis import VconRedis
 from lib.vcon_egress_compat import to_configured_legacy
 import redis_mgr
-from redis_mgr import json_set_async, json_get_async, json_mget_async
+from redis_mgr import json_set_async, json_text_set_async, json_get_async, json_mget_async
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request as StarletteRequest
 from starlette.responses import Response
@@ -394,6 +397,19 @@ class Vcon(BaseModel):
     analysis: List[Dict] = []
     attachments: List[Dict] = []
 
+    @model_validator(mode='before')
+    @classmethod
+    def refuse_encrypted_form(cls, data: Any) -> Any:
+        """Point an encrypted vCon at its own routes instead of listing the unsigned members it lacks."""
+        if is_encrypted_vcon(data):
+            raise ValueError(
+                "this body has ciphertext and recipients, so it is an encrypted vCon "
+                "(draft-ietf-vcon-vcon-core-05 section 6.4). This route takes unsigned vCons only. "
+                "Send it to POST /vcon/encrypted, or to POST /vcon/external-ingress/encrypted "
+                "with an ingress API key."
+            )
+        return data
+
     @model_validator(mode='after')
     def check_party_refs(self) -> 'Vcon':
         """Ensure every dialog.parties index references an existing party."""
@@ -496,9 +512,14 @@ async def sync_vcon_from_storage(vcon_uuid: UUID) -> Optional[dict]:
             # spec before caching or returning so Redis and API clients never see
             # legacy field names or JSON-string bodies — mirrors the
             # VconRedis.get_vcon storage-fallback path.
+            # An encrypted vCon is left untouched (see lib.encrypted_vcon).
             VconRedis._enforce_spec_on_write(vcon)
             # Store the vCon back in Redis with expiration
             await cache_vcon_in_redis(f"vcon:{str(vcon_uuid)}", vcon)
+            if is_encrypted_vcon(vcon):
+                # No readable created_at. Its sorted-set entry (score: the
+                # receive time) was added on POST and the set does not expire.
+                return vcon
             # Add to sorted set for timestamp-based retrieval
             created_at = datetime.fromisoformat(vcon["created_at"])
             timestamp = int(created_at.timestamp())
@@ -625,6 +646,14 @@ async def get_vcon(vcon_uuid: UUID) -> JSONResponse:
 
     if not vcon:
         raise HTTPException(status_code=404, detail="vCon not found")
+
+    if is_encrypted_vcon(vcon):
+        # Redis holds the text POST /vcon/encrypted was sent. Answer with that text
+        # rather than a re-serialization of it. It is None only if the key expired
+        # since the read above.
+        text = await redis_async.get(f"vcon:{str(vcon_uuid)}")
+        if text is not None:
+            return Response(content=text, media_type="application/json")
 
     # Redis/cache stays canonical; emit the configured legacy format (if any)
     # only on the egress response.
@@ -927,6 +956,236 @@ async def external_ingress_vcon(
             "Error storing vCon via external ingress", exc_info=True
         )
         raise HTTPException(status_code=500, detail="Failed to store vCon") from e
+
+
+_ENCRYPTED_VCON_REQUEST_BODY = {
+    "required": True,
+    "content": {
+        "application/json": {
+            "schema": {
+                "type": "object",
+                "title": "EncryptedVcon",
+                "description": (
+                    "An encrypted vCon: a General JWE JSON Serialization "
+                    "(draft-ietf-vcon-vcon-core-05 section 6.3, RFC 7516 section 7.2.1). "
+                    "alg and enc are each in the protected header, in unprotected or in the "
+                    "header of every recipient."
+                ),
+                "required": ["ciphertext", "iv", "tag", "recipients", "unprotected"],
+                "properties": {
+                    "protected": {"type": "string", "description": "BASE64URL JWE Protected Header"},
+                    "unprotected": {
+                        "type": "object",
+                        "required": ["uuid"],
+                        "properties": {
+                            "uuid": {
+                                "type": "string",
+                                "description": "UUID of the vCon, with or without hyphens. Required by this server.",
+                            },
+                            "cty": {"type": "string"},
+                            "enc": {"type": "string"},
+                            "alg": {"type": "string"},
+                        },
+                        "additionalProperties": True,
+                    },
+                    "recipients": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "header": {"type": "object", "additionalProperties": True},
+                                "encrypted_key": {
+                                    "type": "string",
+                                    "description": "BASE64URL. Left out when the JWE Encrypted Key is empty.",
+                                },
+                            },
+                            "additionalProperties": True,
+                        },
+                    },
+                    "iv": {"type": "string", "description": "BASE64URL"},
+                    "ciphertext": {"type": "string", "description": "BASE64URL"},
+                    "tag": {"type": "string", "description": "BASE64URL"},
+                    "aad": {"type": "string", "description": "BASE64URL"},
+                },
+                "additionalProperties": True,
+            }
+        }
+    },
+}
+
+
+async def _read_encrypted_vcon(request: Request) -> tuple:
+    """Read the request body as an encrypted vCon, or answer 422 with every reason it is not one.
+
+    Returns:
+        ``(storage_uuid, text, parsed)`` from :func:`lib.encrypted_vcon.load_encrypted_vcon`.
+
+    Raises:
+        RequestValidationError: 422, in the format FastAPI uses for body validation.
+    """
+    raw = await request.body()
+    try:
+        return load_encrypted_vcon(raw)
+    except EncryptedVconError as e:
+        raise RequestValidationError(
+            [
+                {"type": "encrypted_vcon", "loc": ("body", *loc), "msg": f"encrypted vCon: {msg}"}
+                for loc, msg in e.errors
+            ]
+        ) from e
+
+
+async def _store_encrypted_vcon(vcon_uuid: str, text: str, parsed: dict, ingress_lists: List[str], source: str) -> None:
+    """Store an encrypted vCon as sent and queue its UUID on ``ingress_lists``.
+
+    The server cannot decrypt it, so nothing in it is read beyond the JWE
+    structure: it is not party-indexed, and its sorted-set score is the time
+    the server received it, since ``created_at`` is inside the ciphertext.
+    """
+    context = extract_otel_trace_context()
+    key = f"vcon:{vcon_uuid}"
+
+    await json_text_set_async(redis_async, key, text, VCON_REDIS_EXPIRY)
+    await add_vcon_to_set(key, int(time.time()))
+    logger.info(
+        "Stored encrypted vCon %s (unprotected.uuid %r) as sent. Its lawful basis was NOT checked: "
+        "the server cannot read the attachments of an encrypted vCon. The sender is responsible "
+        "for the lawful basis, and whoever decrypts the vCon must check it.",
+        vcon_uuid,
+        parsed["unprotected"]["uuid"],
+    )
+
+    for ingress_list in ingress_lists:
+        # Store context BEFORE adding to ingress list to avoid race condition
+        # The conserver might pick up the vCon before context is stored
+        if context:
+            await store_context_async(redis_async, ingress_list, vcon_uuid, context)
+        await queue.enqueue_async(redis_async, ingress_list, vcon_uuid)
+        increment_counter(
+            "conserver.api.count_vcons_enqueued",
+            attributes={"ingress_list": ingress_list, "source": source},
+        )
+
+    try:
+        vcon_hook.on_vcon_created(vcon_uuid, parsed, ingress_lists)
+    except Exception:
+        pass
+
+
+@api_router.post(
+    "/vcon/encrypted",
+    status_code=201,
+    summary="Store an encrypted vCon",
+    description=(
+        "Store an encrypted vCon (draft-ietf-vcon-vcon-core-05 section 6.3) exactly as sent. "
+        "The server does not check its lawful basis."
+    ),
+    tags=["vcon"],
+    openapi_extra={"requestBody": _ENCRYPTED_VCON_REQUEST_BODY},
+)
+async def post_encrypted_vcon(
+    request: Request,
+    ingress_lists: Optional[List[str]] = Query(None, description="Optional list of ingress queues to add the vCon to"),
+) -> Response:
+    """Store an encrypted vCon exactly as sent.
+
+    The body is the encrypted form of a vCon: a General JWE JSON Serialization
+    (draft-ietf-vcon-vcon-core-05 sections 6.3 and 6.4). Anything else,
+    including an unsigned or signed vCon, is refused with 422 and the reason.
+
+    Lawful basis: the server cannot read the attachments of an encrypted vCon,
+    so it stores the vCon WITHOUT checking whether it carries a
+    ``lawful_basis`` attachment. The sender is responsible for the lawful
+    basis of what it sends. Whoever decrypts the vCon runs the check they
+    would run on any vCon. The ingest log line records that the lawful basis
+    was not checked.
+
+    The server checks the JWE structure only (see
+    :func:`lib.encrypted_vcon.encrypted_vcon_errors`) and never the
+    cryptography. ``unprotected.uuid`` is required, with or without hyphens:
+    the server has nothing else to key the vCon by. The key is the lower-case
+    hyphenated form, so the vCon is read back with ``GET /vcon/{uuid}`` under
+    either spelling.
+
+    The text of the body is stored in Redis and returned by this route and by
+    ``GET /vcon/{uuid}`` byte for byte. The vCon is not party-indexed, and it
+    is listed by ``GET /vcon`` under the time the server received it. In a
+    chain, links are skipped and only storages that accept encrypted vCons
+    run.
+
+    Args:
+        request: The request; its body is the encrypted vCon
+        ingress_lists: Optional list of ingress queue names to add the vCon to
+
+    Returns:
+        201 with the body exactly as sent
+
+    Raises:
+        RequestValidationError: 422 if the body is not an acceptable encrypted vCon
+        HTTPException: 500 if there is an error storing the vCon
+    """
+    vcon_uuid, text, parsed = await _read_encrypted_vcon(request)
+    try:
+        await _store_encrypted_vcon(vcon_uuid, text, parsed, ingress_lists or [], "new")
+    except Exception as e:
+        logger.error(f"Error storing encrypted vCon: {str(e)}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail="Failed to store vCon")
+    return Response(content=text, status_code=201, media_type="application/json")
+
+
+@external_router.post(
+    "/vcon/external-ingress/encrypted",
+    status_code=204,
+    summary="Submit external encrypted vCon from 3rd party systems",
+    description=(
+        "Endpoint for external partners and 3rd party systems to submit encrypted vCons "
+        "(draft-ietf-vcon-vcon-core-05 section 6.3) with limited API access. Requires "
+        "ingress-specific authentication. The server does not check the lawful basis of "
+        "an encrypted vCon."
+    ),
+    tags=["external"],
+    openapi_extra={"requestBody": _ENCRYPTED_VCON_REQUEST_BODY},
+)
+async def external_ingress_encrypted_vcon(
+    request: Request,
+    ingress_list: str = Query(..., description="Name of the ingress list to add the vCon to"),
+) -> None:
+    """Submit an encrypted vCon from a 3rd party system with limited API access.
+
+    The encrypted counterpart of ``POST /vcon/external-ingress``, with the
+    same security model: the API key must be configured for ``ingress_list``
+    under ``ingress_auth``. The key is checked before the body is read.
+
+    The body rules, storage and lawful basis notes are those of
+    ``POST /vcon/encrypted`` (see :func:`post_encrypted_vcon`): the server
+    stores the encrypted vCon WITHOUT checking its lawful basis, the sender is
+    responsible for it, and whoever decrypts the vCon runs the normal check.
+    The vCon is always queued on ``ingress_list``.
+
+    Args:
+        request: FastAPI Request object; headers carry the key, the body is the encrypted vCon
+        ingress_list: Target ingress queue name (must match configured access)
+
+    Returns:
+        None: HTTP 204 No Content on successful submission
+
+    Raises:
+        HTTPException:
+            - 403: Invalid API key or unauthorized ingress list access
+            - 500: Storage or processing error
+        RequestValidationError: 422 if the body is not an acceptable encrypted vCon
+    """
+    api_key = request.headers.get(CONSERVER_HEADER_NAME)
+    validate_ingress_api_key(ingress_list, api_key)
+
+    vcon_uuid, text, parsed = await _read_encrypted_vcon(request)
+    try:
+        await _store_encrypted_vcon(vcon_uuid, text, parsed, [ingress_list], "external")
+    except Exception as e:
+        logger.error("Error storing encrypted vCon via external ingress", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to store vCon") from e
+    return None
 
 
 @api_router.delete(
@@ -1333,6 +1592,9 @@ async def index_vcon(uuid: UUID) -> None:
     """
     key = f"vcon:{uuid}"
     vcon = await json_get_async(redis_async, key)
+    if is_encrypted_vcon(vcon):
+        # Nothing readable to index; its sorted-set entry was added on POST.
+        return
     created_at = datetime.fromisoformat(vcon["created_at"])
     timestamp = int(created_at.timestamp())
     vcon_uuid = vcon["uuid"]

@@ -235,7 +235,7 @@ def test_parallel_storage_spans_nest_under_the_chain_span(worker):
             write_threads[name] = threading.current_thread().name
             both_in_flight.wait()
 
-        return SimpleNamespace(save=save)
+        return SimpleNamespace(save=save, accepts_encrypted_vcon=True)
 
     worker.storage.side_effect = open_backend
 
