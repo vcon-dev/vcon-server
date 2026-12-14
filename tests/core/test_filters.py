@@ -11,7 +11,7 @@ already tolerates both.
 import json
 
 from lib.links.filters import is_included
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 
 def _vcon_with_analysis(body, encoding="none"):

@@ -28,7 +28,7 @@ from storage.file import (
     _find_vcon_file,
     _cleanup_empty_dirs,
 )
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 
 @pytest.fixture

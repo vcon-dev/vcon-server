@@ -1,0 +1,664 @@
+{
+ "v001_build_new": [
+  [
+   "load",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000001\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"redacted\": {}, \"group\": [], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [], \"analysis\": []}"
+  ],
+  [
+   "load hash",
+   "97a9782132c8149a70a059b081a5c2e9d7afac0182c8f5720cb7abb07b8677f4"
+  ],
+  [
+   "get_tag a",
+   "None"
+  ],
+  [
+   "get_tag t",
+   "None"
+  ],
+  [
+   "find_attachment_by_purpose tags",
+   "None"
+  ],
+  [
+   "find_analysis_by_type summary",
+   "None"
+  ],
+  [
+   "find_party_index",
+   "1"
+  ],
+  [
+   "find_dialog",
+   "{'type': 'recording', 'start': '2024-03-01T12:00:00.000+00:00', 'parties': [0, 1], 'duration': 30, 'mimetype': 'audio/x-wav', 'url': 'https://example.com/a.wav', 'x_dialog_custom': 1, 'originator': 0}"
+  ],
+  [
+   "add_tag",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000001\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"redacted\": {}, \"group\": [], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": []}"
+  ],
+  [
+   "add_tag again",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000001\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"redacted\": {}, \"group\": [], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": []}"
+  ],
+  [
+   "add_analysis dict body and extra",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000001\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"redacted\": {}, \"group\": [], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}]}"
+  ],
+  [
+   "add_analysis str body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000001\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"redacted\": {}, \"group\": [], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}]}"
+  ],
+  [
+   "add_analysis json string body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000001\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"redacted\": {}, \"group\": [], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment dict body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000001\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"redacted\": {}, \"group\": [], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment str body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000001\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"redacted\": {}, \"group\": [], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_party",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000001\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"redacted\": {}, \"group\": [], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_dialog",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000001\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"redacted\": {}, \"group\": [], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "get_tag k",
+   "'v:1'"
+  ],
+  [
+   "hash",
+   "9c9b5ce32a2b3f664e2b7afe4f07729099bd1247c64310077cbe1bdc731ed6c2"
+  ],
+  [
+   "stored",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000001\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0, \"mediatype\": \"audio/x-wav\"}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "reloaded",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000001\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0, \"mediatype\": \"audio/x-wav\"}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "reloaded hash",
+   "27c1906bc040e9095cd45fa4b6df0ccfda02d1f084205ff4447979c9033976f0"
+  ]
+ ],
+ "v001_custom_keys": [
+  [
+   "load",
+   "{\"x_top\": {\"k\": 1}, \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"vcon\": \"0.0.1\", \"uuid\": \"018e0000-0000-8000-8000-000000000002\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"appended\": {\"uuid\": \"018e0000-0000-8000-8000-0000000000ff\"}, \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"t:10:30:00\\\"]\", \"encoding\": \"json\"}], \"analysis\": [{\"type\": \"transcript\", \"dialog\": 0, \"vendor\": \"v\", \"body\": {\"text\": \"hi\"}, \"encoding\": \"json\", \"x_an\": 2}]}"
+  ],
+  [
+   "load hash",
+   "d5815d1d0571394b43f5eabbe0f99ea6567bb7521a7a86d930658e618bfc2682"
+  ],
+  [
+   "get_tag a",
+   "'1'"
+  ],
+  [
+   "get_tag t",
+   "'10:30:00'"
+  ],
+  [
+   "find_attachment_by_purpose tags",
+   "{'type': 'tags', 'body': '[\"a:1\", \"t:10:30:00\"]', 'encoding': 'json'}"
+  ],
+  [
+   "find_analysis_by_type summary",
+   "None"
+  ],
+  [
+   "find_party_index",
+   "1"
+  ],
+  [
+   "find_dialog",
+   "{'type': 'recording', 'start': '2024-03-01T12:00:00.000+00:00', 'parties': [0, 1], 'duration': 30, 'mimetype': 'audio/x-wav', 'url': 'https://example.com/a.wav', 'x_dialog_custom': 1, 'originator': 0}"
+  ],
+  [
+   "decoded_body analysis 0",
+   "{'text': 'hi'}"
+  ],
+  [
+   "with_decoded_body attachment 0",
+   "{'type': 'tags', 'body': ['a:1', 't:10:30:00'], 'encoding': 'json'}"
+  ],
+  [
+   "add_tag",
+   "{\"x_top\": {\"k\": 1}, \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"vcon\": \"0.0.1\", \"uuid\": \"018e0000-0000-8000-8000-000000000002\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"appended\": {\"uuid\": \"018e0000-0000-8000-8000-0000000000ff\"}, \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"t:10:30:00\\\", \\\"k:v:1\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"transcript\", \"dialog\": 0, \"vendor\": \"v\", \"body\": {\"text\": \"hi\"}, \"encoding\": \"json\", \"x_an\": 2}]}"
+  ],
+  [
+   "add_tag again",
+   "{\"x_top\": {\"k\": 1}, \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"vcon\": \"0.0.1\", \"uuid\": \"018e0000-0000-8000-8000-000000000002\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"appended\": {\"uuid\": \"018e0000-0000-8000-8000-0000000000ff\"}, \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"t:10:30:00\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"transcript\", \"dialog\": 0, \"vendor\": \"v\", \"body\": {\"text\": \"hi\"}, \"encoding\": \"json\", \"x_an\": 2}]}"
+  ],
+  [
+   "add_analysis dict body and extra",
+   "{\"x_top\": {\"k\": 1}, \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"vcon\": \"0.0.1\", \"uuid\": \"018e0000-0000-8000-8000-000000000002\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"appended\": {\"uuid\": \"018e0000-0000-8000-8000-0000000000ff\"}, \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"t:10:30:00\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"transcript\", \"dialog\": 0, \"vendor\": \"v\", \"body\": {\"text\": \"hi\"}, \"encoding\": \"json\", \"x_an\": 2}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}]}"
+  ],
+  [
+   "add_analysis str body",
+   "{\"x_top\": {\"k\": 1}, \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"vcon\": \"0.0.1\", \"uuid\": \"018e0000-0000-8000-8000-000000000002\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"appended\": {\"uuid\": \"018e0000-0000-8000-8000-0000000000ff\"}, \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"t:10:30:00\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"transcript\", \"dialog\": 0, \"vendor\": \"v\", \"body\": {\"text\": \"hi\"}, \"encoding\": \"json\", \"x_an\": 2}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}]}"
+  ],
+  [
+   "add_analysis json string body",
+   "{\"x_top\": {\"k\": 1}, \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"vcon\": \"0.0.1\", \"uuid\": \"018e0000-0000-8000-8000-000000000002\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"appended\": {\"uuid\": \"018e0000-0000-8000-8000-0000000000ff\"}, \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"t:10:30:00\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"transcript\", \"dialog\": 0, \"vendor\": \"v\", \"body\": {\"text\": \"hi\"}, \"encoding\": \"json\", \"x_an\": 2}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment dict body",
+   "{\"x_top\": {\"k\": 1}, \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"vcon\": \"0.0.1\", \"uuid\": \"018e0000-0000-8000-8000-000000000002\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"appended\": {\"uuid\": \"018e0000-0000-8000-8000-0000000000ff\"}, \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"t:10:30:00\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"transcript\", \"dialog\": 0, \"vendor\": \"v\", \"body\": {\"text\": \"hi\"}, \"encoding\": \"json\", \"x_an\": 2}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment str body",
+   "{\"x_top\": {\"k\": 1}, \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"vcon\": \"0.0.1\", \"uuid\": \"018e0000-0000-8000-8000-000000000002\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"appended\": {\"uuid\": \"018e0000-0000-8000-8000-0000000000ff\"}, \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"t:10:30:00\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"transcript\", \"dialog\": 0, \"vendor\": \"v\", \"body\": {\"text\": \"hi\"}, \"encoding\": \"json\", \"x_an\": 2}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_party",
+   "{\"x_top\": {\"k\": 1}, \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"vcon\": \"0.0.1\", \"uuid\": \"018e0000-0000-8000-8000-000000000002\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"appended\": {\"uuid\": \"018e0000-0000-8000-8000-0000000000ff\"}, \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"t:10:30:00\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"transcript\", \"dialog\": 0, \"vendor\": \"v\", \"body\": {\"text\": \"hi\"}, \"encoding\": \"json\", \"x_an\": 2}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_dialog",
+   "{\"x_top\": {\"k\": 1}, \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"vcon\": \"0.0.1\", \"uuid\": \"018e0000-0000-8000-8000-000000000002\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"appended\": {\"uuid\": \"018e0000-0000-8000-8000-0000000000ff\"}, \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"t:10:30:00\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"transcript\", \"dialog\": 0, \"vendor\": \"v\", \"body\": {\"text\": \"hi\"}, \"encoding\": \"json\", \"x_an\": 2}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "get_tag k",
+   "'v:1'"
+  ],
+  [
+   "hash",
+   "9c9c9a61ae6b810acb3cb35715ba9a32c875013d7f4150f5b24f92001e9bb86b"
+  ],
+  [
+   "stored",
+   "{\"x_top\": {\"k\": 1}, \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0, \"mediatype\": \"audio/x-wav\"}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"vcon\": \"0.4.0\", \"uuid\": \"018e0000-0000-8000-8000-000000000002\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"attachments\": [{\"body\": \"[\\\"a:1\\\", \\\"t:10:30:00\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0, \"purpose\": \"tags\"}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"transcript\", \"dialog\": 0, \"vendor\": \"v\", \"body\": {\"text\": \"hi\"}, \"encoding\": \"json\", \"x_an\": 2}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}], \"amended\": {\"uuid\": \"018e0000-0000-8000-8000-0000000000ff\"}}"
+  ],
+  [
+   "reloaded",
+   "{\"x_top\": {\"k\": 1}, \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0, \"mediatype\": \"audio/x-wav\"}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"vcon\": \"0.4.0\", \"uuid\": \"018e0000-0000-8000-8000-000000000002\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"attachments\": [{\"body\": \"[\\\"a:1\\\", \\\"t:10:30:00\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0, \"purpose\": \"tags\"}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"transcript\", \"dialog\": 0, \"vendor\": \"v\", \"body\": {\"text\": \"hi\"}, \"encoding\": \"json\", \"x_an\": 2}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}], \"amended\": {\"uuid\": \"018e0000-0000-8000-8000-0000000000ff\"}}"
+  ],
+  [
+   "reloaded hash",
+   "e4cc9d20e397931dacb31ddbfdb6c73e2b8042b68d38a9c2a7e9b9fc3f48be74"
+  ]
+ ],
+ "v030_dict_tags": [
+  [
+   "load",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000003\", \"vcon\": \"0.3.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"must_support\": [\"x\"], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"type\": \"tags\", \"body\": {\"source\": \"siprec\"}, \"encoding\": \"json\"}], \"analysis\": []}"
+  ],
+  [
+   "load hash",
+   "5fcb5b0bcb79cd12911b117e5f1def821c1591467c8f91fd9d6c920079cafa8f"
+  ],
+  [
+   "get_tag a",
+   "None"
+  ],
+  [
+   "get_tag t",
+   "None"
+  ],
+  [
+   "find_attachment_by_purpose tags",
+   "{'type': 'tags', 'body': {'source': 'siprec'}, 'encoding': 'json'}"
+  ],
+  [
+   "find_analysis_by_type summary",
+   "None"
+  ],
+  [
+   "find_party_index",
+   "1"
+  ],
+  [
+   "find_dialog",
+   "{'type': 'recording', 'start': '2024-03-01T12:00:00.000+00:00', 'parties': [0, 1], 'duration': 30, 'mimetype': 'audio/x-wav', 'url': 'https://example.com/a.wav', 'x_dialog_custom': 1, 'originator': 0}"
+  ],
+  [
+   "with_decoded_body attachment 0",
+   "{'type': 'tags', 'body': {'source': 'siprec'}, 'encoding': 'json'}"
+  ],
+  [
+   "add_tag",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000003\", \"vcon\": \"0.3.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"must_support\": [\"x\"], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"source:siprec\\\", \\\"k:v:1\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": []}"
+  ],
+  [
+   "add_tag again",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000003\", \"vcon\": \"0.3.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"must_support\": [\"x\"], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"source:siprec\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": []}"
+  ],
+  [
+   "add_analysis dict body and extra",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000003\", \"vcon\": \"0.3.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"must_support\": [\"x\"], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"source:siprec\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}]}"
+  ],
+  [
+   "add_analysis str body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000003\", \"vcon\": \"0.3.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"must_support\": [\"x\"], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"source:siprec\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}]}"
+  ],
+  [
+   "add_analysis json string body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000003\", \"vcon\": \"0.3.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"must_support\": [\"x\"], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"source:siprec\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment dict body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000003\", \"vcon\": \"0.3.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"must_support\": [\"x\"], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"source:siprec\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment str body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000003\", \"vcon\": \"0.3.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"must_support\": [\"x\"], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"source:siprec\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_party",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000003\", \"vcon\": \"0.3.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"must_support\": [\"x\"], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"source:siprec\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_dialog",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000003\", \"vcon\": \"0.3.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"must_support\": [\"x\"], \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"type\": \"tags\", \"body\": \"[\\\"source:siprec\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "get_tag k",
+   "'v:1'"
+  ],
+  [
+   "hash",
+   "80a332b8cf8b46dee3ca2f83794649197a2c8f4b9f53e0932d23b3b1d741a3b5"
+  ],
+  [
+   "stored",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000003\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0, \"mediatype\": \"audio/x-wav\"}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"body\": \"[\\\"source:siprec\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0, \"purpose\": \"tags\"}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}], \"critical\": [\"x\"]}"
+  ],
+  [
+   "reloaded",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000003\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0, \"mediatype\": \"audio/x-wav\"}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"body\": \"[\\\"source:siprec\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0, \"purpose\": \"tags\"}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}], \"critical\": [\"x\"]}"
+  ],
+  [
+   "reloaded hash",
+   "597b8c0b74e1f176eb91ddc9bf0339a2525053b29ecebd17e258bdb24d90e973"
+  ]
+ ],
+ "v040_lawful_basis": [
+  [
+   "load",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000004\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": [\"a:1\"], \"encoding\": \"json\", \"dialog\": 0}, {\"purpose\": \"lawful_basis\", \"body\": {\"lawful_basis\": \"consent\"}, \"encoding\": \"json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"42\"}]}"
+  ],
+  [
+   "load hash",
+   "317b020028b63e38b95e23d082c2c8b01fb3034813bbcd63bc11329ba8fa1ca6"
+  ],
+  [
+   "get_tag a",
+   "'1'"
+  ],
+  [
+   "get_tag t",
+   "None"
+  ],
+  [
+   "find_attachment_by_purpose tags",
+   "{'purpose': 'tags', 'body': ['a:1'], 'encoding': 'json', 'dialog': 0}"
+  ],
+  [
+   "find_analysis_by_type summary",
+   "{'type': 'summary', 'dialog': 0, 'vendor': 'v', 'body': '42'}"
+  ],
+  [
+   "find_party_index",
+   "1"
+  ],
+  [
+   "find_dialog",
+   "{'type': 'recording', 'start': '2024-03-01T12:00:00.000+00:00', 'parties': [0, 1], 'duration': 30, 'mimetype': 'audio/x-wav', 'url': 'https://example.com/a.wav', 'x_dialog_custom': 1, 'originator': 0}"
+  ],
+  [
+   "decoded_body analysis 0",
+   "'42'"
+  ],
+  [
+   "with_decoded_body attachment 0",
+   "{'purpose': 'tags', 'body': ['a:1'], 'encoding': 'json', 'dialog': 0}"
+  ],
+  [
+   "with_decoded_body attachment 1",
+   "{'purpose': 'lawful_basis', 'body': {'lawful_basis': 'consent'}, 'encoding': 'json', 'dialog': 0}"
+  ],
+  [
+   "add_tag",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000004\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"k:v:1\\\"]\", \"encoding\": \"json\", \"dialog\": 0, \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\"}, {\"purpose\": \"lawful_basis\", \"body\": {\"lawful_basis\": \"consent\"}, \"encoding\": \"json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"42\"}]}"
+  ],
+  [
+   "add_tag again",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000004\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"dialog\": 0, \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\"}, {\"purpose\": \"lawful_basis\", \"body\": {\"lawful_basis\": \"consent\"}, \"encoding\": \"json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"42\"}]}"
+  ],
+  [
+   "add_analysis dict body and extra",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000004\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"dialog\": 0, \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\"}, {\"purpose\": \"lawful_basis\", \"body\": {\"lawful_basis\": \"consent\"}, \"encoding\": \"json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"42\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}]}"
+  ],
+  [
+   "add_analysis str body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000004\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"dialog\": 0, \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\"}, {\"purpose\": \"lawful_basis\", \"body\": {\"lawful_basis\": \"consent\"}, \"encoding\": \"json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"42\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}]}"
+  ],
+  [
+   "add_analysis json string body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000004\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"dialog\": 0, \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\"}, {\"purpose\": \"lawful_basis\", \"body\": {\"lawful_basis\": \"consent\"}, \"encoding\": \"json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"42\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment dict body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000004\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"dialog\": 0, \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\"}, {\"purpose\": \"lawful_basis\", \"body\": {\"lawful_basis\": \"consent\"}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"42\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment str body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000004\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"dialog\": 0, \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\"}, {\"purpose\": \"lawful_basis\", \"body\": {\"lawful_basis\": \"consent\"}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"42\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_party",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000004\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"dialog\": 0, \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\"}, {\"purpose\": \"lawful_basis\", \"body\": {\"lawful_basis\": \"consent\"}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"42\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_dialog",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000004\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"dialog\": 0, \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\"}, {\"purpose\": \"lawful_basis\", \"body\": {\"lawful_basis\": \"consent\"}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"42\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "get_tag k",
+   "'v:1'"
+  ],
+  [
+   "hash",
+   "a01dbba1e52a6098923b30968e5647ee927138ca163ef8930e1ec25fe7bc85d6"
+  ],
+  [
+   "stored",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000004\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0, \"mediatype\": \"audio/x-wav\"}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"dialog\": 0, \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\"}, {\"purpose\": \"lawful_basis\", \"body\": {\"lawful_basis\": \"consent\"}, \"encoding\": \"json\", \"dialog\": 0}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"42\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "reloaded",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000004\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0, \"mediatype\": \"audio/x-wav\"}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"a:1\\\", \\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"dialog\": 0, \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\"}, {\"purpose\": \"lawful_basis\", \"body\": {\"lawful_basis\": \"consent\"}, \"encoding\": \"json\", \"dialog\": 0}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"42\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "reloaded hash",
+   "7ea04ddda48d7bc7d673eabc5cabe299f27098f30f750f9916c8db2136dd46d7"
+  ]
+ ],
+ "v001_unencoded_strings": [
+  [
+   "load",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000005\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"{\\\"a\\\": 1}\"}, {\"type\": \"score\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"true\"}]}"
+  ],
+  [
+   "load hash",
+   "bbfa51da988e18cacbb8d1900299907e3413b597d38656796a759c035357954c"
+  ],
+  [
+   "get_tag a",
+   "None"
+  ],
+  [
+   "get_tag t",
+   "None"
+  ],
+  [
+   "find_attachment_by_purpose tags",
+   "None"
+  ],
+  [
+   "find_analysis_by_type summary",
+   "{'type': 'summary', 'dialog': 0, 'vendor': 'v', 'body': '{\"a\": 1}'}"
+  ],
+  [
+   "find_party_index",
+   "1"
+  ],
+  [
+   "find_dialog",
+   "{'type': 'recording', 'start': '2024-03-01T12:00:00.000+00:00', 'parties': [0, 1], 'duration': 30, 'mimetype': 'audio/x-wav', 'url': 'https://example.com/a.wav', 'x_dialog_custom': 1, 'originator': 0}"
+  ],
+  [
+   "decoded_body analysis 0",
+   "'{\"a\": 1}'"
+  ],
+  [
+   "decoded_body analysis 1",
+   "'true'"
+  ],
+  [
+   "add_tag",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000005\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"{\\\"a\\\": 1}\"}, {\"type\": \"score\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"true\"}]}"
+  ],
+  [
+   "add_tag again",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000005\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"{\\\"a\\\": 1}\"}, {\"type\": \"score\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"true\"}]}"
+  ],
+  [
+   "add_analysis dict body and extra",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000005\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"{\\\"a\\\": 1}\"}, {\"type\": \"score\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"true\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}]}"
+  ],
+  [
+   "add_analysis str body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000005\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"{\\\"a\\\": 1}\"}, {\"type\": \"score\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"true\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}]}"
+  ],
+  [
+   "add_analysis json string body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000005\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"{\\\"a\\\": 1}\"}, {\"type\": \"score\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"true\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment dict body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000005\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"{\\\"a\\\": 1}\"}, {\"type\": \"score\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"true\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment str body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000005\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"{\\\"a\\\": 1}\"}, {\"type\": \"score\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"true\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_party",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000005\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"{\\\"a\\\": 1}\"}, {\"type\": \"score\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"true\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_dialog",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000005\", \"vcon\": \"0.0.1\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"{\\\"a\\\": 1}\"}, {\"type\": \"score\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"true\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "get_tag k",
+   "'v:1'"
+  ],
+  [
+   "hash",
+   "e2dd0b31bebd362cb09bb7111d0c531c1c15ed5ef5fa9b2d1c85fd6727c5d836"
+  ],
+  [
+   "stored",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000005\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0, \"mediatype\": \"audio/x-wav\"}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"{\\\"a\\\": 1}\"}, {\"type\": \"score\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"true\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "reloaded",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000005\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0, \"mediatype\": \"audio/x-wav\"}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"summary\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"{\\\"a\\\": 1}\"}, {\"type\": \"score\", \"dialog\": 0, \"vendor\": \"v\", \"body\": \"true\"}, {\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "reloaded hash",
+   "55a6c0886f071ff74fc3b32210e415f3f824e3823f36c91564140f45cc24cb1d"
+  ]
+ ],
+ "no_version": [
+  [
+   "load",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000006\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [], \"analysis\": []}"
+  ],
+  [
+   "load hash",
+   "af2af5eae81b616024d5309e8241b8fafc93e668161b20dc5cbea48550ecb41a"
+  ],
+  [
+   "get_tag a",
+   "None"
+  ],
+  [
+   "get_tag t",
+   "None"
+  ],
+  [
+   "find_attachment_by_purpose tags",
+   "None"
+  ],
+  [
+   "find_analysis_by_type summary",
+   "None"
+  ],
+  [
+   "find_party_index",
+   "1"
+  ],
+  [
+   "find_dialog",
+   "{'type': 'recording', 'start': '2024-03-01T12:00:00.000+00:00', 'parties': [0, 1], 'duration': 30, 'mimetype': 'audio/x-wav', 'url': 'https://example.com/a.wav', 'x_dialog_custom': 1, 'originator': 0}"
+  ],
+  [
+   "add_tag",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000006\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\"]\", \"encoding\": \"json\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": []}"
+  ],
+  [
+   "add_tag again",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000006\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": []}"
+  ],
+  [
+   "add_analysis dict body and extra",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000006\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}]}"
+  ],
+  [
+   "add_analysis str body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000006\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}]}"
+  ],
+  [
+   "add_analysis json string body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000006\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment dict body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000006\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment str body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000006\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_party",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000006\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_dialog",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000006\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"mimetype\": \"audio/x-wav\", \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "get_tag k",
+   "'v:1'"
+  ],
+  [
+   "hash",
+   "5640cabef36935a423ebb64b1d658a0b61b0f32eb39eebaf573150349ce7df75"
+  ],
+  [
+   "stored",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000006\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0, \"mediatype\": \"audio/x-wav\"}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}], \"vcon\": \"0.4.0\"}"
+  ],
+  [
+   "reloaded",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000006\", \"parties\": [{\"tel\": \"+15551230001\", \"x_party_custom\": \"a\"}, {\"tel\": \"+15551230002\", \"role\": \"agent\"}, {\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"recording\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [0, 1], \"duration\": 30, \"url\": \"https://example.com/a.wav\", \"x_dialog_custom\": 1, \"originator\": 0, \"mediatype\": \"audio/x-wav\"}, {\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"party\": 0, \"mediatype\": \"application/json\", \"dialog\": 0}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}], \"vcon\": \"0.4.0\"}"
+  ],
+  [
+   "reloaded hash",
+   "24444257ba6a25f65fed03029d6266ad077f7e2fbc6001a02a3797e8319fcb2e"
+  ]
+ ],
+ "v040_empty": [
+  [
+   "load",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000007\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [], \"dialog\": [], \"attachments\": [], \"analysis\": []}"
+  ],
+  [
+   "load hash",
+   "9546e3323ad4f0eb7470c660f01163fa83f29a95063e8369d5faf84c401a4fa4"
+  ],
+  [
+   "get_tag a",
+   "None"
+  ],
+  [
+   "get_tag t",
+   "None"
+  ],
+  [
+   "find_attachment_by_purpose tags",
+   "None"
+  ],
+  [
+   "find_analysis_by_type summary",
+   "None"
+  ],
+  [
+   "find_party_index",
+   "None"
+  ],
+  [
+   "find_dialog",
+   "None"
+  ],
+  [
+   "add_tag",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000007\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [], \"dialog\": [], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"mediatype\": \"application/json\"}], \"analysis\": []}"
+  ],
+  [
+   "add_tag again",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000007\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [], \"dialog\": [], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"mediatype\": \"application/json\"}], \"analysis\": []}"
+  ],
+  [
+   "add_analysis dict body and extra",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000007\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [], \"dialog\": [], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"mediatype\": \"application/json\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}]}"
+  ],
+  [
+   "add_analysis str body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000007\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [], \"dialog\": [], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"mediatype\": \"application/json\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}]}"
+  ],
+  [
+   "add_analysis json string body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000007\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [], \"dialog\": [], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"mediatype\": \"application/json\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment dict body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000007\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [], \"dialog\": [], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"mediatype\": \"application/json\"}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_attachment str body",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000007\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [], \"dialog\": [], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"mediatype\": \"application/json\"}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_party",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000007\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"name\": \"Cy\", \"x\": 1}], \"dialog\": [], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"mediatype\": \"application/json\"}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "add_dialog",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000007\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"mediatype\": \"application/json\"}, {\"type\": \"notes\", \"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0}, {\"type\": \"raw\", \"body\": \"abc\", \"encoding\": \"none\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "get_tag k",
+   "'v:1'"
+  ],
+  [
+   "hash",
+   "c2bd149a6185f85b22e975cb8e564509efc861c11cf69180c997aa5e1f1dac0e"
+  ],
+  [
+   "stored",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000007\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"mediatype\": \"application/json\"}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "reloaded",
+   "{\"uuid\": \"018e0000-0000-8000-8000-000000000007\", \"vcon\": \"0.4.0\", \"created_at\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [{\"name\": \"Cy\", \"x\": 1}], \"dialog\": [{\"type\": \"text\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"parties\": [2], \"body\": \"b\", \"encoding\": \"none\"}], \"attachments\": [{\"purpose\": \"tags\", \"body\": \"[\\\"k:v:1\\\", \\\"k2:x\\\"]\", \"encoding\": \"json\", \"start\": \"2024-03-01T12:00:00.000+00:00\", \"mediatype\": \"application/json\"}, {\"body\": {\"n\": 1}, \"encoding\": \"json\", \"dialog\": 0, \"purpose\": \"notes\"}, {\"body\": \"abc\", \"encoding\": \"none\", \"purpose\": \"raw\"}], \"analysis\": [{\"type\": \"summary2\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": {\"s\": 1}, \"encoding\": \"json\", \"product\": \"p\", \"vendor_schema\": {}}, {\"type\": \"transcript2\", \"dialog\": [0], \"vendor\": \"acme\", \"body\": \"text\", \"encoding\": \"none\"}, {\"type\": \"j\", \"dialog\": 0, \"vendor\": \"acme\", \"body\": \"{\\\"x\\\": 1}\", \"encoding\": \"json\"}]}"
+  ],
+  [
+   "reloaded hash",
+   "4b7737cab574d9041ff2d6fefb9f5dd636adff0a3e8a9d678def87055ad09e34"
+  ]
+ ]
+}

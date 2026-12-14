@@ -17,7 +17,7 @@ You extend the server by writing Python modules and naming them in `config.yml`.
 
 **Import from the top level.** The development image and `pytest.ini` put `common/`, `conserver/` and `api/` on the path. The published API image leaves out `conserver/`, and the published conserver image leaves out `api/`. Write `from lib.vcon_redis import VconRedis`, not a path through `common`.
 
-**Use the local `Vcon` class.** On that path, `import vcon` loads `common/vcon.py`, not the `vcon` package named in `pyproject.toml`. Every link runs on the local class.
+**Use the server's `Vcon` class.** Import it with `from lib.server_vcon import Vcon`. It runs vcon-lib's code on 0.5.0 vCons and the server's previous code, unchanged, on older ones. Inside the server `from vcon import Vcon` gives you the same class, so links written that way keep working. vcon-lib's own class, `vcon.vcon.Vcon`, migrates a 0.4.0 vCon to 0.5.0 as it loads it, so do not build one from stored data: `store_vcon` refuses to write it.
 
 **Go through the helpers.** Read and write vCons with `lib.vcon_redis.VconRedis`, and queues with `lib.queue.VconQueue`. Do not import the Redis client.
 

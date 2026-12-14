@@ -20,7 +20,7 @@ from links.analyze import (
     default_options,
     get_analysis_for_type,
 )
-from vcon import Vcon
+from lib.server_vcon import Vcon
 from dotenv import load_dotenv
 
 # Load environment variables from .env file for API keys, etc.

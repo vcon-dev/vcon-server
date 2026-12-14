@@ -9,7 +9,7 @@ import os
 import pytest
 import asyncio
 from unittest.mock import MagicMock, AsyncMock, patch
-import vcon
+from lib import server_vcon
 
 from lib.vcon_redis import VconRedis
 
@@ -35,7 +35,7 @@ def sample_vcon_dict():
 @pytest.fixture
 def sample_vcon_obj(sample_vcon_dict):
     """Create a vCon object from sample data."""
-    return vcon.Vcon(sample_vcon_dict)
+    return server_vcon.Vcon(sample_vcon_dict)
 
 
 class TestVconRedisDefaultTTL:

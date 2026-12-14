@@ -121,7 +121,7 @@ links:
           model: nova-3
 ```
 
-Always set `vendor`. The default, `whisper_builtin`, calls `Vcon.transcribe`, which the `Vcon` class in `common/vcon.py` does not have, so the link raises an error.
+Always set `vendor`. The default, `whisper_builtin`, calls `Vcon.transcribe`, which neither vcon-lib nor `lib.server_vcon` has, so the link raises an error.
 
 The per-vendor modules are deprecated. A chain that names one still runs: the server routes it through `links.transcribe`, treats its `options` as `vendor_options` and logs a warning.
 

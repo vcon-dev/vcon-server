@@ -12,7 +12,7 @@ from tenacity import (
 from lib.metrics import record_histogram, increment_counter
 import time
 from lib.links.filters import is_included, randomly_execute_with_sampling
-from vcon import Vcon
+from lib.server_vcon import Vcon
 from pydash import get as pydash_get
 import os
 logger = init_logger(__name__)

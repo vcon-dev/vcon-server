@@ -13,7 +13,7 @@ import uuid as uuidlib
 import pytest
 
 import storage.utopia as utopia
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 KB = "11111111-1111-1111-1111-111111111111"
 VCON_UUID = "8f752fc9-d6d8-4d2c-a9d0-d859f61d7c51"

@@ -113,7 +113,7 @@ The published images copy `conserver/` at build time, so a link added to a clone
 
 ## Work with vCon data
 
-`get_vcon` returns a `Vcon` object from `common/vcon.py`. `store_vcon` writes it back and keeps any existing expiry.
+`get_vcon` returns a `lib.server_vcon.Vcon`. On a 0.5.0 vCon it runs vcon-lib's code; on an older one it behaves exactly as the server always has, and never migrates. `store_vcon` writes it back and keeps any existing expiry. In the server `vcon.Vcon` is the same class. `store_vcon` refuses a vCon built with vcon-lib's own class, `vcon.vcon.Vcon`, that migrated a 0.4.0 vCon on load.
 
 ### Read the fields
 
@@ -136,13 +136,11 @@ tags = vcon.find_attachment_by_purpose("tags")
 department = vcon.get_tag("department")
 ```
 
-An attachment or analysis `body` with `encoding: "json"` may be a JSON value or a JSON string. `add_analysis` stores a dict or list as the value. `add_tag` writes its list as a JSON string today, and older records may hold strings too. `Vcon.decoded_body(entry)` handles both.
-
-`find_attachment_by_purpose`, `get_tag`, `add_tag` and `add_analysis` need the `attachments` and `analysis` keys, and raise `KeyError` without them. `POST /vcon` always fills both. For a vCon from another producer, call `vcon.vcon_dict.setdefault("attachments", [])` and `vcon.vcon_dict.setdefault("analysis", [])` first.
+An attachment or analysis `body` with `encoding: "json"` may be a JSON value or a JSON string. `add_analysis` stores a dict or list as the value. `add_tag` writes its list as a JSON string on a 0.4.0 vCon and as the list itself on 0.5.0, and older records may hold strings too. `Vcon.decoded_body(entry)` handles both.
 
 ### Add analysis
 
-`add_analysis` takes keyword arguments only, and `vendor` is required. Pass other fields through `extra`.
+`add_analysis` takes keyword arguments only, and `vendor` is required. `dialog` is optional. vcon-lib's own keywords, such as `sessions`, `product` and `schema`, work as well, and `extra` takes any other field.
 
 ```python
 vcon.add_analysis(
@@ -162,23 +160,17 @@ A dict or list `body` is stored as is, with `encoding` set to `json`. Use `schem
 vcon.add_tag("status", "processed")
 ```
 
-Tags live in one attachment with `purpose: "tags"`, as `name:value` strings. The `body` is a JSON string with `encoding: "json"`, not an array, so decode it with `Vcon.decoded_body` or, in `jq`, with `fromjson`.
+Tags live in one attachment with `purpose: "tags"`, as `name:value` strings with `encoding: "json"`. On a 0.5.0 vCon the `body` is the list itself, scoped to every Session. On a 0.4.0 vCon it is a JSON string scoped to `dialog: 0`, so decode it with `Vcon.decoded_body` or, in `jq`, with `fromjson`.
 
 ### Add an attachment
 
-`Vcon.add_attachment` writes only `type`, `body` and `encoding`. `store_vcon` renames `type` to `purpose`, but it does not add the other required fields. Append the entry yourself to get all of them:
+On a 0.5.0 vCon, `add_attachment` is vcon-lib's. It writes `purpose`, `start` (the vCon's `created_at`), `party` (0 unless you pass one) and, for a JSON body, `mediatype`. Pass `dialog=` or `session=` for the scope. With neither, the only Session is used when there is exactly one; otherwise the server writes the attachment without a scope and logs a warning.
 
 ```python
-vcon.vcon_dict.setdefault("attachments", []).append({
-    "purpose": "my_metadata",
-    "start": vcon.created_at,
-    "party": 0,
-    "dialog": 0,
-    "mediatype": "application/json",
-    "encoding": "json",
-    "body": {"source": "my_link"},
-})
+vcon.add_attachment("my_metadata", body={"source": "my_link"}, party=0, session=0)
 ```
+
+On a 0.4.0 vCon it writes `type`, `body`, `encoding` and only the fields you pass, and `store_vcon` renames `type` to `purpose`. Pass `start`, `party`, `dialog` and `mediatype` yourself.
 
 ## Apply these patterns
 
@@ -329,7 +321,7 @@ Patch `VconRedis` where your module imports it. `pytest.ini` sets the import pat
 
 from unittest.mock import patch
 
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 from links.my_link import default_options, run
 

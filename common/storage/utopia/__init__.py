@@ -37,7 +37,7 @@ from lib.vcon_redis import VconRedis
 # ponytail: shared retry policy. POST retries are safe here too: Utopia skips
 # an upload whose sha256 is already in the KB.
 from storage.vcon_mcp import _session
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 logger = init_logger(__name__)
 

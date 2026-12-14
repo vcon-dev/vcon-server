@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import pytest
 
-from lib import vcon_lib
+from lib import server_vcon
 from lib.vcon_redis import VconRedis
 from links.migrate_core_05 import run
 
@@ -104,7 +104,7 @@ def test_migrates_a_0_4_0_vcon(store):
     assert len(out["sessions"]) == 1
     assert tags["session"] == 0  # the migration's T10c: the only Session
     assert tags["party"] == 0 and tags["start"] == CREATED and tags["mediatype"] == "application/json"
-    errors, _ = vcon_lib.validate(out)
+    errors, _ = server_vcon.validate(out)
     assert errors == []
 
 
@@ -119,7 +119,7 @@ def test_tags_get_every_session_when_the_migration_cannot_choose(store):
     assert any(e["type"] == "blind-transfer" for e in out["events"])
     tags = next(a for a in out["attachments"] if a["purpose"] == "tags")
     assert tags["session"] == [0, 1, 2]
-    errors, _ = vcon_lib.validate(out)
+    errors, _ = server_vcon.validate(out)
     assert errors == []
 
 
@@ -142,7 +142,7 @@ def test_a_legacy_tags_list_under_encoding_none_becomes_valid(store):
     tags = store["doc"]["attachments"][0]
     assert tags["encoding"] == "json" and tags["mediatype"] == "application/json"
     assert tags["body"] == ["legacy:1"]
-    assert vcon_lib.validate(store["doc"])[0] == []
+    assert server_vcon.validate(store["doc"])[0] == []
 
 
 def test_keeps_a_lawful_basis_attachment_as_its_producer_scoped_it(store):
@@ -170,7 +170,7 @@ def test_already_0_5_0_is_not_migrated_again(store):
     run(UUID, "migrate")
     first = copy.deepcopy(store["doc"])
 
-    with patch.object(vcon_lib, "migrate_0_4_0_to_0_5_0") as migrate:
+    with patch.object(server_vcon, "migrate_0_4_0_to_0_5_0") as migrate:
         assert run(UUID, "migrate") == UUID
     migrate.assert_not_called()
     assert store["doc"] == first
@@ -196,8 +196,8 @@ def test_missing_vcon_halts_the_chain(store):
 @pytest.mark.parametrize("on_error, expected", [("continue", UUID), ("halt", None)])
 def test_migration_error_follows_on_error(store, on_error, expected):
     store["doc"] = v04_as_the_api_stores_it()
-    error = vcon_lib.migration_error()("boom")
-    with patch.object(vcon_lib, "migrate_0_4_0_to_0_5_0", side_effect=error):
+    error = server_vcon.MigrationError("boom")
+    with patch.object(server_vcon, "migrate_0_4_0_to_0_5_0", side_effect=error):
         assert run(UUID, "migrate", {"on_error": on_error}) == expected
     assert store["writes"] == []
     assert store["doc"]["vcon"] == "0.4.0"
@@ -205,21 +205,21 @@ def test_migration_error_follows_on_error(store, on_error, expected):
 
 def test_migration_error_can_go_to_the_dead_letter_queue(store):
     store["doc"] = v04_as_the_api_stores_it()
-    with patch.object(vcon_lib, "migrate_0_4_0_to_0_5_0", side_effect=vcon_lib.migration_error()("boom")):
-        with pytest.raises(vcon_lib.migration_error()):
+    with patch.object(server_vcon, "migrate_0_4_0_to_0_5_0", side_effect=server_vcon.MigrationError("boom")):
+        with pytest.raises(server_vcon.MigrationError):
             run(UUID, "migrate", {"on_error": "raise"})
 
 
 def test_unexpected_error_also_follows_on_error(store):
     store["doc"] = v04_as_the_api_stores_it()
-    with patch.object(vcon_lib, "migrate_0_4_0_to_0_5_0", side_effect=TypeError("bug")):
+    with patch.object(server_vcon, "migrate_0_4_0_to_0_5_0", side_effect=TypeError("bug")):
         assert run(UUID, "migrate", {}) == UUID
 
 
 def test_strict_is_passed_through(store):
     store["doc"] = v04_as_the_api_stores_it()
-    real = vcon_lib.migrate_0_4_0_to_0_5_0
-    with patch.object(vcon_lib, "migrate_0_4_0_to_0_5_0", side_effect=real) as migrate:
+    real = server_vcon.migrate_0_4_0_to_0_5_0
+    with patch.object(server_vcon, "migrate_0_4_0_to_0_5_0", side_effect=real) as migrate:
         run(UUID, "migrate", {"strict": True})
     assert migrate.call_args.kwargs["strict"] is True
 

@@ -249,7 +249,7 @@ A client created before a worker forks is shared with that worker, so create it 
 from unittest.mock import patch
 
 import pytest
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 from storage.my_storage import delete, get, save
 

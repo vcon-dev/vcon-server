@@ -72,9 +72,6 @@ environment:
     SXT_VCON_TABLENAME: Table name for the `spaceandtime` storage adapter.
     SXT_VCON_TABLE_WRITE_BISCUI: Write biscuit for the `spaceandtime` storage adapter. The code reads this exact name, which lacks the final `T` of the Python constant `SXT_VCON_TABLE_WRITE_BISCUIT`.
     TICK_INTERVAL: Read into `settings`, but no code uses that setting.
-    UUID8_DOMAIN_NAME:
-      description: Read into a constant in `common/vcon.py`, but no code uses that constant.
-      default: a domain set in code
     VCON_CONTEXT_EXPIRY: Seconds before ingress context data expires in Redis.
     VCON_DLQ_EXPIRY: TTL in seconds for a vCon in a dead letter queue. The ingress DLQ sets the TTL to this value. The storage DLQ only raises a lower TTL. `0` leaves the existing TTL alone.
     VCON_INDEX_EXPIRY: Seconds before the search index keys written by the API expire.

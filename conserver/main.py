@@ -8,6 +8,7 @@ Supports multi-worker mode for parallel vCon processing and concurrent storage
 operations for improved throughput with I/O-bound workloads.
 """
 
+import lib.server_vcon  # noqa: F401  first: names vcon.Vcon as the server's class before any link imports it
 import contextvars
 import importlib
 import logging

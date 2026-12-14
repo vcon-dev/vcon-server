@@ -12,7 +12,7 @@ import pytest
 from unittest.mock import patch, MagicMock
 from tenacity import RetryError
 
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 
 # ---------------------------------------------------------------------------

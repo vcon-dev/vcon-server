@@ -30,8 +30,7 @@ dependencies = [
     "python-dateutil>=2.8.2",
     # vCon reference library (vcon-lib). 1.0.6 implements draft-ietf-vcon-vcon-core-05
     # (syntax 0.5.0, Sessions and Events) and provides migrate_0_4_0_to_0_5_0, which the
-    # migrate_core_05 link runs. common/vcon.py shadows the package name, so load it
-    # through lib.vcon_lib.
+    # migrate_core_05 link runs. Server code uses it through lib.server_vcon.
     "vcon>=1.0.6",
 ]
 

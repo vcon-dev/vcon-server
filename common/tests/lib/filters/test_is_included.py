@@ -1,11 +1,11 @@
 import pytest
 from lib.links.filters import is_included
-import vcon
+from lib import server_vcon
 
 
 @pytest.mark.asyncio
 async def test_is_included():
-    _vcon = vcon.Vcon.build_new()
+    _vcon = server_vcon.Vcon.build_new()
     _vcon.add_attachment(
         body=["category:12"],
         type="tags",
@@ -44,7 +44,7 @@ async def test_is_included():
         _vcon,
     )
 
-    _vcon = vcon.Vcon.build_new()
+    _vcon = server_vcon.Vcon.build_new()
     _vcon.add_analysis(
         type="customer_frustration",
         body='"foo bar NEEDS REVIEW bar foo"',
@@ -79,7 +79,7 @@ async def test_is_included_matches_raw_dict_body():
     # draft-ietf-vcon-vcon-core-04 §2.3.2: with encoding "json" the body is
     # the JSON value itself (a dict here), not a string. The substring match
     # must still find tokens inside it via its JSON-serialized form.
-    _vcon = vcon.Vcon.build_new()
+    _vcon = server_vcon.Vcon.build_new()
     _vcon.add_analysis(
         type="customer_frustration",
         body={"verdict": "NEEDS REVIEW", "score": 0.9},
@@ -110,7 +110,7 @@ async def test_is_included_matches_raw_dict_body():
 
 @pytest.mark.asyncio
 async def test_is_included_matches_raw_list_attachment_body():
-    _vcon = vcon.Vcon.build_new()
+    _vcon = server_vcon.Vcon.build_new()
     _vcon.add_attachment(
         body=["category:12", "category:99"],
         type="tags2",

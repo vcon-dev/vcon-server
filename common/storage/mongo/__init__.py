@@ -4,7 +4,7 @@ from typing import Dict, Any, Optional
 
 from lib.logging_utils import init_logger
 from lib.vcon_redis import VconRedis
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 logger = init_logger(__name__)
 

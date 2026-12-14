@@ -7,7 +7,7 @@ pytest.importorskip("pymilvus")
 pytest.importorskip("openai")
 
 from lib.vcon_redis import VconRedis
-from vcon import Vcon
+from lib.server_vcon import Vcon
 from storage.milvus import (
     save, 
     get,

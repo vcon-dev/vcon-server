@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pytest
 
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 SESSION_SUMMARY = {"type": "summary", "sessions": 0, "vendor": "x", "encoding": "none", "body": "s"}
 DIALOG_SUMMARY = {"type": "summary", "dialog": 1, "vendor": "x", "encoding": "none", "body": "d"}

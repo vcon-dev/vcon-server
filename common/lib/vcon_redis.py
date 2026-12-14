@@ -2,7 +2,6 @@ from datetime import datetime
 from typing import Any, Optional
 from config import Configuration
 from lib.logging_utils import init_logger
-from lib import vcon_lib
 from lib.metrics import increment_counter
 from lib.vcon_compat import drop_null_fields, normalize_legacy_fields
 from redis_mgr import redis, json_set, json_get, json_set_async
@@ -12,7 +11,7 @@ from settings import (
     VCON_STORAGE_FALLBACK_ENABLED,
 )
 from storage.base import Storage
-import vcon
+from lib import server_vcon
 
 logger = init_logger(__name__)
 
@@ -74,7 +73,7 @@ class VconRedis:
         # Rename legacy field names before the rest of the enforcement
         # so subsequent loops operate on spec-named entries.
         normalize_legacy_fields(vcon_dict)
-        if vcon.is_core_05(vcon_dict):
+        if server_vcon.is_core_05(vcon_dict):
             cls._enforce_core_05(vcon_dict)
         else:
             # draft-ietf-vcon-vcon-core-02 §4.1.1 — syntax param. The renames
@@ -83,7 +82,7 @@ class VconRedis:
             # from a legacy producer or an egress-converted storage payload
             # loaded back on a Redis miss), would otherwise misdescribe the
             # now-canonical data. A 0.5.0 vCon is never stamped back to 0.4.0.
-            vcon_dict["vcon"] = vcon.SYNTAX_0_4_0
+            vcon_dict["vcon"] = server_vcon.SYNTAX_0_4_0
         # speckit: ``group`` is reserved and must not be emitted empty.
         if vcon_dict.get("group") == []:
             vcon_dict.pop("group", None)
@@ -117,14 +116,14 @@ class VconRedis:
           analysis or a ``lawful_basis`` attachment keeps the list true.
           Existing names are kept, including ones vcon-lib does not recognize.
         """
-        vcon_dict["vcon"] = vcon.SYNTAX_0_5_0
+        vcon_dict["vcon"] = server_vcon.SYNTAX_0_5_0
         drop_null_fields(vcon_dict)
         for key in ("redacted", "amended", "appended"):
             if key in vcon_dict and vcon_dict[key] in (None, {}):
                 vcon_dict.pop(key)
         try:
-            in_use = vcon_lib.extensions_in_use(vcon_dict)
-        except Exception as e:  # vcon-lib missing or broken: write the vCon anyway
+            in_use = server_vcon.extensions_in_use(vcon_dict)
+        except Exception as e:  # vcon-lib could not read it: write the vCon anyway
             logger.warning("Could not update extensions on vCon %s: %s", vcon_dict.get("uuid"), e)
             return
         listed = vcon_dict.get("extensions")
@@ -133,15 +132,38 @@ class VconRedis:
         if missing:
             vcon_dict["extensions"] = listed + missing
 
-    def store_vcon(self, vCon: vcon.Vcon, ttl: Optional[int] = None) -> None:
+    @staticmethod
+    def _refuse_migrated_on_load(vCon: Any) -> None:
+        """Raise ``ValueError`` if ``vCon`` is vcon-lib's own ``Vcon`` and it
+        migrated a 0.4.0 vCon to 0.5.0 when it loaded it.
+
+        Storing it would migrate the vCon outside the ``migrate_core_05`` link,
+        which is the only step meant to migrate, with no backup of the 0.4.0
+        copy. In the server ``vcon.Vcon`` names ``lib.server_vcon.Vcon``, which
+        keeps 0.4.0 as 0.4.0, so only code that reaches past it to
+        ``vcon.vcon.Vcon`` can get here.
+        """
+        if getattr(vCon, "migration_report", None) is not None and not isinstance(vCon, server_vcon.Vcon):
+            raise ValueError(
+                f"vCon {vCon.uuid} was migrated from 0.4.0 to 0.5.0 when vcon-lib's Vcon loaded it; "
+                "not storing it. Build vCons with lib.server_vcon.Vcon (vcon.Vcon in the server), "
+                "which keeps 0.4.0 as 0.4.0."
+            )
+
+    def store_vcon(self, vCon: server_vcon.Vcon, ttl: Optional[int] = None) -> None:
         """Stores the vcon into redis with optional TTL.
 
         Args:
-            vCon (vcon.Vcon): The vCon to store in redis.
+            vCon (server_vcon.Vcon): The vCon to store in redis.
             ttl (Optional[int]): Time-to-live in seconds. If None, existing expiry is retained; new keys are persistent.
                 Use DEFAULT_TTL for the configured default expiry.
+
+        Raises:
+            ValueError: vcon-lib's own ``Vcon`` migrated this vCon from 0.4.0
+                when it loaded it. Nothing is written.
         """
         key = f"vcon:{vCon.uuid}"
+        self._refuse_migrated_on_load(vCon)
         cleanvCon = self._enforce_spec_on_write(vCon.to_dict())
         json_set(redis, key, cleanvCon, ttl)
         if ttl is not None:
@@ -203,11 +225,11 @@ class VconRedis:
                 vcon_id, created_at, e,
             )
 
-    def get_vcon(self, vcon_id: str) -> Optional[vcon.Vcon]:
+    def get_vcon(self, vcon_id: str) -> Optional[server_vcon.Vcon]:
         """Retrieve a vCon by id, falling back to storage on a Redis miss.
 
         Thin wrapper around :meth:`get_vcon_dict` that wraps the result in a
-        ``vcon.Vcon`` object. See :meth:`get_vcon_dict` for lookup semantics.
+        ``server_vcon.Vcon`` object. See :meth:`get_vcon_dict` for lookup semantics.
 
         Returns:
             The vCon if found in Redis or any storage, otherwise ``None``.
@@ -216,7 +238,7 @@ class VconRedis:
         vcon_dict = self.get_vcon_dict(vcon_id)
         if vcon_dict is None:
             return None
-        return vcon.Vcon(vcon_dict)
+        return server_vcon.Vcon(vcon_dict)
 
     def store_vcon_dict(self, vcon_dict: dict, ttl: Optional[int] = None) -> None:
         """Stores a vcon dictionary into redis with optional TTL.
@@ -309,18 +331,23 @@ class VconRedis:
     async def store_vcon_async(
         self, 
         redis_async, 
-        vCon: vcon.Vcon, 
+        vCon: server_vcon.Vcon, 
         ttl: Optional[int] = None
     ) -> None:
         """Asynchronously stores the vcon into redis with optional TTL.
 
         Args:
             redis_async: Async Redis client instance.
-            vCon (vcon.Vcon): The vCon to store in redis.
+            vCon (server_vcon.Vcon): The vCon to store in redis.
             ttl (Optional[int]): Time-to-live in seconds. If None, existing expiry is retained; new keys are persistent.
                 Use DEFAULT_TTL for the configured default expiry.
+
+        Raises:
+            ValueError: vcon-lib's own ``Vcon`` migrated this vCon from 0.4.0
+                when it loaded it. Nothing is written.
         """
         key = f"vcon:{vCon.uuid}"
+        self._refuse_migrated_on_load(vCon)
         cleanvCon = self._enforce_spec_on_write(vCon.to_dict())
         await json_set_async(redis_async, key, cleanvCon, ttl)
         if ttl is not None:

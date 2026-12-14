@@ -2,7 +2,7 @@ from lib.logging_utils import init_logger
 from lib.vcon_redis import VconRedis
 from lib.metrics import increment_counter
 from lib.queue import VconQueue
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 logger = init_logger(__name__)
 

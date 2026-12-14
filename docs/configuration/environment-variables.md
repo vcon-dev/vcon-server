@@ -156,7 +156,6 @@ The code reads these variables and then never uses the value. Older guides menti
 | `HOSTNAME` | |
 | `LOG_LEVEL` | Set levels in the logging config file |
 | `TICK_INTERVAL` | |
-| `UUID8_DOMAIN_NAME` | |
 | `VCON_SORTED_FORCE_RESET` | |
 | `VCON_STORAGE` | The API defines a Peewee model on it, and nothing uses the model |
 | `WEVIATE_API_KEY`, `WEVIATE_HOST` | Spelled this way in the code |

@@ -39,7 +39,7 @@ from lib.logging_utils import init_logger
 from lib.error_tracking import init_error_tracker
 from lib.metrics import record_histogram, increment_counter
 from lib.vcon_redis import VconRedis
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 # Initialize services
 init_error_tracker()

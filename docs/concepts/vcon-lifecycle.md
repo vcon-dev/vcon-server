@@ -25,7 +25,7 @@ The intake and follower writes skip the spec pass described below, so the stored
 
 A worker pops the id and runs the chain for that list. [Chains and pipelines](../configuration/chains-and-pipelines.md) describes the run order, and [workers](../configuration/workers.md) describes who does the popping.
 
-Links load the body through `lib.vcon_redis.VconRedis`, which returns the `Vcon` class in `common/vcon.py`. They add to it with `add_analysis` and `add_tag`, then store it again. [Lawful basis](lawful-basis.md) has a diagram of the object and what touches each part.
+Links load the body through `lib.vcon_redis.VconRedis`, which returns `lib.server_vcon.Vcon`. That is vcon-lib's `Vcon` on a 0.5.0 vCon, and the server's previous behaviour, unchanged, on an older one. They add to it with `add_analysis` and `add_tag`, then store it again. [Lawful basis](lawful-basis.md) has a diagram of the object and what touches each part.
 
 Each read through `VconRedis` runs `normalize_legacy_fields`, which renames older fields. Each write runs `_enforce_spec_on_write`, which also does the following:
 

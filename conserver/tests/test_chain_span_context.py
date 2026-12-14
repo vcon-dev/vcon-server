@@ -90,7 +90,7 @@ def keep_loggers_enabled():
 def worker():
     """main with its I/O replaced by mocks and its spans going to an in-memory exporter."""
     import main
-    from vcon import Vcon
+    from lib.server_vcon import Vcon
 
     exporter = InMemorySpanExporter()
     provider = TracerProvider()

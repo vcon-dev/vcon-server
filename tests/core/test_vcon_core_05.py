@@ -1,12 +1,12 @@
-"""common/vcon.py on core-05 (syntax 0.5.0) and core-04 (0.4.0) vCons."""
+"""lib.server_vcon on core-05 (syntax 0.5.0) and core-04 (0.4.0) vCons."""
 
 import json
 from unittest.mock import patch
 
 import pytest
 
-import vcon
-from vcon import Vcon
+from lib import server_vcon
+from lib.server_vcon import Vcon
 
 CREATED = "2026-11-20T10:00:00+00:00"
 
@@ -56,7 +56,7 @@ def v05(sessions=2, parties=2):
     ],
 )
 def test_is_core_05(doc, expected):
-    assert vcon.is_core_05(doc) is expected
+    assert server_vcon.is_core_05(doc) is expected
 
 
 def test_sessions_and_events_accessors():
@@ -140,6 +140,7 @@ def test_add_attachment_on_0_5_0_uses_purpose_and_the_only_session():
         "body": {"k": "v"},
         "encoding": "json",
         "mediatype": "application/json",
+        "start": CREATED,  # vcon-lib defaults start to created_at
         "party": 1,
         "session": 0,
     }
@@ -147,7 +148,7 @@ def test_add_attachment_on_0_5_0_uses_purpose_and_the_only_session():
 
 def test_add_attachment_on_0_5_0_with_several_sessions_does_not_guess():
     v = v05(sessions=2)
-    with patch.object(vcon._logger, "warning") as warning:
+    with patch.object(server_vcon._logger, "warning") as warning:
         v.add_attachment(body="x", type="note")
     att = v.vcon_dict["attachments"][-1]
     assert "session" not in att and "dialog" not in att

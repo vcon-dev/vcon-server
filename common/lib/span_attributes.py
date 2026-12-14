@@ -5,7 +5,7 @@ These go on spans only. A per-call value on a metric creates one series per call
 
 from typing import Optional
 
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 TELNYX_SESSION_TAG = "telnyx_call_session_id"
 _MAX_LEN = 128

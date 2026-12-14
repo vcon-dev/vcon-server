@@ -51,7 +51,7 @@ from lib.metrics import increment_counter
 from lib.queue import VconQueue
 from lib.vcon_redis import VconRedis
 from lib.vcon_egress_compat import to_configured_legacy
-from vcon import is_core_05
+from lib.server_vcon import is_core_05
 import redis_mgr
 from redis_mgr import json_set_async, json_get_async, json_mget_async
 from starlette.middleware.base import BaseHTTPMiddleware

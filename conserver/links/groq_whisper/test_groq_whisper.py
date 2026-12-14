@@ -26,7 +26,7 @@ def clear_proxy_env_vars():
 clear_proxy_env_vars()
 
 from links.groq_whisper import run, transcribe_groq_whisper, get_file_content, get_transcription
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 # Print current API key status (for debugging)
 print(f"\nCurrent API key status at module import time:")

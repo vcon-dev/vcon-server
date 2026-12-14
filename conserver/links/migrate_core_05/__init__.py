@@ -25,8 +25,7 @@ the 0.4.0 copy ahead of this link.
 
 import copy
 
-import vcon
-from lib import vcon_lib
+from lib import server_vcon
 from lib.logging_utils import init_logger
 from lib.metrics import increment_counter
 from lib.vcon_compat import drop_null_fields
@@ -61,11 +60,11 @@ def _count(outcome):
 
 def _complete_tags(vcon_dict):
     """Give the server's tags attachment the core-05 fields. Returns the changed dict."""
-    v = vcon.Vcon(vcon_dict)
+    v = server_vcon.Vcon(vcon_dict)
     tags = v.find_attachment_by_purpose("tags")
     if tags is None:
         return vcon_dict
-    body = vcon.Vcon.decoded_body(tags)
+    body = server_vcon.Vcon.decoded_body(tags)
     if isinstance(body, (list, dict)):
         # core-05: a JSON body is the value itself, under encoding "json". A
         # legacy list under encoding "none" is fixed here too, so mediatype
@@ -115,7 +114,7 @@ def run(vcon_uuid, link_name, opts=default_options):
         logger.warning("migrate_core_05: vCon %s not found, halting chain", vcon_uuid)
         return None
 
-    if vcon.is_core_05(vcon_dict):
+    if server_vcon.is_core_05(vcon_dict):
         logger.debug("migrate_core_05: vCon %s is already 0.5.0", vcon_uuid)
         vcon_redis.store_vcon_dict(vcon_dict)  # refreshes extensions
         _count("already_0_5_0")
@@ -123,12 +122,10 @@ def run(vcon_uuid, link_name, opts=default_options):
 
     source = drop_null_fields(VconRedis._enforce_spec_on_write(copy.deepcopy(vcon_dict)))
     try:
-        result = vcon_lib.migrate_0_4_0_to_0_5_0(source, strict=bool(opts.get("strict")))
-    except vcon_lib.VconLibUnavailable:
-        raise  # a broken install, not a bad vCon: fail loudly whatever on_error says
+        result = server_vcon.migrate_0_4_0_to_0_5_0(source, strict=bool(opts.get("strict")))
     except Exception as e:
         _count("error")
-        expected = isinstance(e, vcon_lib.migration_error())
+        expected = isinstance(e, server_vcon.MigrationError)
         logger.error("migrate_core_05: vCon %s was not migrated: %s", vcon_uuid, e, exc_info=not expected)
         if on_error == "raise":
             raise
@@ -138,7 +135,7 @@ def run(vcon_uuid, link_name, opts=default_options):
 
     migrated = _complete_tags(result.vcon)
     vcon_redis.store_vcon_dict(migrated)  # also brings extensions up to date
-    errors, _warnings = vcon_lib.validate(migrated)
+    errors, _warnings = server_vcon.validate(migrated)
     _log_report(vcon_uuid, result.report, errors)
     _count("migrated")
     return vcon_uuid

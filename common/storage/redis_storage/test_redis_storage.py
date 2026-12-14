@@ -8,7 +8,7 @@ encoding "json") must ride along unchanged.
 
 from unittest.mock import MagicMock, patch
 
-from vcon import Vcon
+from lib.server_vcon import Vcon
 from storage.redis_storage import save, get
 
 

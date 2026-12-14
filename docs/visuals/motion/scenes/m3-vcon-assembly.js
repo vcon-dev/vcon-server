@@ -2,14 +2,15 @@
 
    The lane across the top uses the D07 states on the path a vCon takes through
    a successful chain. The card below uses the D10 parts of the Vcon class in
-   common/vcon.py. Halts and DLQ paths belong to M1 and M4.
+   common/lib/server_vcon.py (vcon-lib's Vcon with the server's 0.4.0 handling),
+   on a 0.4.0 vCon. Halts and DLQ paths belong to M1 and M4.
 
    The chain is an example: links.transcribe with vendor openai, links.analyze
    with default options, links.tag with tags [department:sales], links.diet.
    Line numbers refer to the worktree at the time of drawing.
 
-   Attachments: add_tag (common/vcon.py:124) is the only writer a link calls.
-   add_attachment (common/vcon.py:177) has no caller outside tests, and neither
+   Attachments: add_tag (common/lib/server_vcon.py:307) is the only writer a link calls.
+   add_attachment (common/lib/server_vcon.py:348) has no caller outside tests, and neither
    have add_party and add_dialog, so parties, dialog and any other attachment
    come from the producer.
 
@@ -237,7 +238,7 @@
       {
         // conserver/links/transcribe/__init__.py:146-150 hands off to the vendor
         // module. conserver/links/openai_transcribe/__init__.py:582 add_analysis
-        // with type transcript, vendor openai. common/vcon.py:209 add_analysis.
+        // with type transcript, vendor openai. common/lib/server_vcon.py:408 add_analysis.
         // Write path: common/lib/vcon_redis.py:98 store_vcon,
         // common/lib/vcon_redis.py:61 _enforce_spec_on_write stamps 0.4.0,
         // common/redis_mgr.py:53-57 json_set with keepttl=True when ttl is None.
@@ -276,10 +277,10 @@
       },
       {
         // conserver/links/tag/__init__.py:39 add_tag, :40 store_vcon.
-        // common/vcon.py:124-146 add_tag. common/vcon.py:129 builds the entry
-        // with no party, dialog or start, and common/vcon.py:145 stores the list
-        // as a JSON string. common/lib/vcon_redis.py:50-58 leaves a string body
-        // alone. common/vcon.py:177 add_attachment has no caller outside tests.
+        // common/lib/server_vcon.py:307-345 add_tag. On a 0.4.0 vCon it adds
+        // start, party and dialog 0, and common/lib/server_vcon.py:343 stores the
+        // list as a JSON string. common/lib/vcon_redis.py:38 leaves a string body
+        // alone. add_attachment has no caller outside tests.
         id: 'tag-writes',
         label: 'The tag link writes the tags attachment',
         caption: 'add_tag creates one attachment with purpose tags, or extends the one already there. This is the only attachment a link adds. Vcon also has add_attachment, but no code outside tests calls it.',

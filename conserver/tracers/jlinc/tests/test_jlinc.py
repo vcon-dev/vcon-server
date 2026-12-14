@@ -3,7 +3,7 @@ import hashlib
 import json
 from unittest.mock import patch, MagicMock
 
-from vcon import Vcon
+from lib.server_vcon import Vcon
 from lib.vcon_redis import VconRedis
 
 import tracers.jlinc as jlinc_module

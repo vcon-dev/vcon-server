@@ -6,7 +6,7 @@ import pytest
 from pydash import get as pydash_get
 
 from links.check_and_tag import get_analysis_for_type, run
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 
 @pytest.fixture

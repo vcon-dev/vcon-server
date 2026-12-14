@@ -8,7 +8,7 @@ from links.analyze_vcon import (
     prepare_vcon_for_analysis,
     run,
 )
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 
 @pytest.fixture

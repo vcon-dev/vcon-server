@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 import storage.elasticsearch as es_storage
 import storage.mongo as mongo_storage
 import storage.utopia as utopia
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 START = "2026-11-20T10:00:00+00:00"
 
