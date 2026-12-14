@@ -53,9 +53,7 @@ def get_analysis_for_type(vcon, index, analysis_type):
     stop=stop_after_attempt(6),
     before_sleep=before_sleep_log(logger, logging.INFO),
 )
-def generate_analysis(
-    transcript, client, vcon_uuid, opts
-) -> str:
+def generate_analysis(transcript, client, vcon_uuid, opts) -> str:
     # Extract parameters from opts
     prompt = opts.get("prompt", "")
     model = opts["model"]
@@ -63,7 +61,7 @@ def generate_analysis(
     system_prompt = opts.get("system_prompt", "You are a helpful assistant.")
     send_ai_usage_data_to_url = opts.get("send_ai_usage_data_to_url", "")
     ai_usage_api_token = opts.get("ai_usage_api_token", "")
-    
+
     # logger.info(f"TRANSCRIPT: {transcript}")
     # logger.info(f"PROMPT: {prompt}")
     messages = [
@@ -192,5 +190,3 @@ def run(
     logger.info(f"Finished analyze - {module_name}:{link_name} plugin for: {vcon_uuid}")
 
     return vcon_uuid
-
-

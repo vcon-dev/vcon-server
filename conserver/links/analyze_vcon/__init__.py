@@ -59,19 +59,13 @@ def generate_analysis(vcon_data, prompt, system_prompt, model, temperature, clie
         # Log that the system_prompt was found and replaced
         logger.info(f"Replaced system_prompt in vcon_data for vcon_uuid: {vcon_uuid}")
 
-
     messages = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": prompt + "\n\n" + json.dumps(vcon_data)},
     ]
 
-    
-
     response = client.chat.completions.create(
-        model=model, 
-        messages=messages, 
-        temperature=temperature,
-        response_format={"type": "json_object"}
+        model=model, messages=messages, temperature=temperature, response_format={"type": "json_object"}
     )
     return response.choices[0].message.content
 
@@ -87,13 +81,13 @@ def is_valid_json(json_string):
 def prepare_vcon_for_analysis(vcon, remove_body_properties=True):
     """Create a copy of vCon with optional removal of body properties to save space"""
     vcon_copy = copy.deepcopy(vcon.to_dict())
-    
+
     if remove_body_properties:
         if 'dialog' in vcon_copy:
             for dialog in vcon_copy['dialog']:
                 if 'body' in dialog:
                     dialog.pop('body', None)
-    
+
     return vcon_copy
 
 
@@ -133,12 +127,12 @@ def run(
 
     # Prepare vCon data for analysis (removing body properties if specified)
     vcon_data = prepare_vcon_for_analysis(vCon, opts["remove_body_properties"])
-    
+
     logger.info(
         "Analyzing entire vCon with options: %s",
         safe_opts(opts),
     )
-    
+
     start = time.time()
     try:
         analysis_result = generate_analysis(
@@ -149,7 +143,7 @@ def run(
             temperature=opts["temperature"],
             client=client,
         )
-        
+
         # Validate JSON response
         if not is_valid_json(analysis_result):
             logger.error(
@@ -184,7 +178,7 @@ def run(
     vendor_schema["model"] = opts["model"]
     vendor_schema["prompt"] = opts["prompt"]
     vendor_schema["system_prompt"] = opts["system_prompt"]
-    
+
     # Add analysis to vCon with no dialog index (applies to entire vCon)
     vCon.add_analysis(
         type=opts["analysis_type"],
@@ -195,10 +189,8 @@ def run(
             "vendor_schema": vendor_schema,
         },
     )
-    
+
     vcon_redis.store_vcon(vCon)
     logger.info(f"Finished analyze - {module_name}:{link_name} plugin for: {vcon_uuid}")
 
     return vcon_uuid
-
-

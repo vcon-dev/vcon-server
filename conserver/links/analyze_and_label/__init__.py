@@ -37,7 +37,7 @@ default_options = {
         "analysis_type": "transcript",
         "text_location": "body.paragraphs.transcript",
     },
-    "response_format": {"type": "json_object"}
+    "response_format": {"type": "json_object"},
 }
 
 
@@ -60,12 +60,9 @@ def generate_analysis_with_labels(transcript, prompt, model, temperature, client
     ]
 
     response = client.chat.completions.create(
-        model=model, 
-        messages=messages, 
-        temperature=temperature,
-        response_format=response_format
+        model=model, messages=messages, temperature=temperature, response_format=response_format
     )
-    
+
     return response.choices[0].message.content
 
 
@@ -133,14 +130,14 @@ def run(
                 model=opts["model"],
                 temperature=opts["temperature"],
                 client=client,
-                response_format=opts.get("response_format", {"type": "json_object"})
+                response_format=opts.get("response_format", {"type": "json_object"}),
             )
-            
+
             # Parse the response to get labels
             try:
                 analysis_data = json.loads(analysis_json_str)
                 labels = analysis_data.get("labels", [])
-                
+
                 # Add the structured analysis to the vCon
                 vendor_schema = {}
                 vendor_schema["model"] = opts["model"]
@@ -155,18 +152,18 @@ def run(
                         "vendor_schema": vendor_schema,
                     },
                 )
-                
+
                 # Apply each label as a tag
                 for label in labels:
                     vCon.add_tag(tag_name=label, tag_value=label)
                     logger.info(f"Applied label as tag: {label}")
-                
+
                 increment_counter(
                     "conserver.link.openai.labels_added",
                     value=len(labels),
                     attributes={"analysis_type": opts['analysis_type'], "link.name": link_name},
                 )
-                
+
             except json.JSONDecodeError as e:
                 logger.error(f"Failed to parse JSON response for vCon {vcon_uuid}: {e}")
                 increment_counter(
@@ -181,14 +178,10 @@ def run(
                     body=analysis_json_str,
                     encoding="none",
                     extra={
-                        "vendor_schema": {
-                            "model": opts["model"],
-                            "prompt": opts["prompt"],
-                            "parse_error": str(e)
-                        },
+                        "vendor_schema": {"model": opts["model"], "prompt": opts["prompt"], "parse_error": str(e)},
                     },
                 )
-                
+
         except Exception as e:
             logger.error(
                 "Failed to generate analysis for vCon %s after multiple retries: %s",
@@ -211,5 +204,3 @@ def run(
     logger.info(f"Finished analyze_and_label - {module_name}:{link_name} plugin for: {vcon_uuid}")
 
     return vcon_uuid
-
-
