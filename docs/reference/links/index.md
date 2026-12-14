@@ -16,6 +16,7 @@ A link is one processing step in a chain. Each module lives in `conserver/links/
 | [analyze_and_label](analyze-and-label.md) | `links.analyze_and_label` | Current | Adds analysis per dialog and one tag per label |
 | [analyze_vcon](analyze-vcon.md) | `links.analyze_vcon` | Current | Adds one analysis for the whole vCon |
 | [check_and_tag](check-and-tag.md) | `links.check_and_tag` | Current | Adds analysis per dialog and a tag when the answer is yes |
+| [decide](decide.md) | `links.decide` | Current | Adds one `decision` analysis per vCon or dialog and tags for answers above a threshold. Sends text to a third party |
 | [detect_engagement](detect-engagement.md) | `links.detect_engagement` | Current | Adds analysis per dialog and an `engagement` tag |
 | [hugging_llm_link](hugging-llm.md) | `links.hugging_llm_link` | Known issue | Fails when it reaches a transcript |
 | [tag](tag.md) | `links.tag` | Current | Adds tags |
@@ -77,7 +78,7 @@ After each run the worker calls `conserver/after_link_hook.py` and passes it the
 
 ## Set the shared filter options
 
-`analyze`, `analyze_and_label`, `analyze_vcon`, `check_and_tag` and `detect_engagement` read these two options through `lib.links.filters`. In both cases a skipped vCon continues down the chain unchanged. The other links ignore them, and `post_analysis_to_slack` has its own [`only_if`](slack.md) with a different shape.
+`analyze`, `analyze_and_label`, `analyze_vcon`, `check_and_tag`, `decide` and `detect_engagement` read these two options through `lib.links.filters`. In both cases a skipped vCon continues down the chain unchanged. The other links ignore them, and `post_analysis_to_slack` has its own [`only_if`](slack.md) with a different shape.
 
 | Option | Type | Default | Description |
 |---|---|---|---|
@@ -118,7 +119,7 @@ Calls to the model make up to 6 attempts with exponential backoff. After the las
 
 ## Point analysis at the transcript text
 
-`analyze`, `analyze_and_label`, `check_and_tag` and `detect_engagement` find their input with a `source` option. The link looks up the analysis entry of type `source.analysis_type` on each dialog, decodes its body, then reads the dotted path `source.text_location`. A dialog with no entry or no text at that path logs a warning and is skipped.
+`analyze`, `analyze_and_label`, `check_and_tag`, `decide` and `detect_engagement` find their input with a `source` option. The link looks up the analysis entry of type `source.analysis_type` on each dialog, decodes its body, then reads the dotted path `source.text_location`. A dialog with no entry or no text at that path logs a warning and is skipped.
 
 The default path must fit the transcription link in the chain.
 

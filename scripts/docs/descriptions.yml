@@ -72,6 +72,7 @@ environment:
     SXT_VCON_TABLENAME: Table name for the `spaceandtime` storage adapter.
     SXT_VCON_TABLE_WRITE_BISCUI: Write biscuit for the `spaceandtime` storage adapter. The code reads this exact name, which lacks the final `T` of the Python constant `SXT_VCON_TABLE_WRITE_BISCUIT`.
     TICK_INTERVAL: Read into `settings`, but no code uses that setting.
+    TYPESAFE_API_KEY: API key for the `decide` link when its `api_key` option is unset.
     UUID8_DOMAIN_NAME:
       description: Read into a constant in `common/vcon.py`, but no code uses that constant.
       default: a domain set in code
@@ -135,6 +136,10 @@ metrics:
     conserver.lib.vcon_redis.get_vcon_storage_hit: A `VconRedis.get_vcon` call missed Redis and found the vCon in storage.
     conserver.link.count: Link runs. Attributes are `link_name` and `outcome`, which is `success`, `halt` or `error`.
     conserver.link.datatrails.event_creation_failures: Failed DataTrails event creation.
+    conserver.link.decide.failures: Failed `decide` requests, after any retries. Attributes are `link.name`, `backend` and `model`.
+    conserver.link.decide.input_tokens: Input tokens the decision API reported for `decide` requests. Attributes are `link.name`, `backend` and `model`.
+    conserver.link.decide.tags_applied: Tags the `decide` link added. Attributes are `link.name`, `backend` and `model`.
+    conserver.link.decide.time: "`decide` request time in seconds, including retries. Attributes are `link.name`, `backend` and `model`."
     conserver.link.deepgram.confidence: Deepgram transcript confidence. Not recorded when the link goes through a LiteLLM proxy.
     conserver.link.deepgram.transcription_failures: Failed Deepgram transcriptions, including results below `minimum_confidence`.
     conserver.link.deepgram.transcription_time: Deepgram transcription time in seconds.

@@ -7,7 +7,7 @@
 
 All metrics go through the helpers in `common/lib/metrics.py`. They publish only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and always through the OTLP gRPC exporter. `OTEL_METRIC_EXPORT_INTERVAL` sets the export interval. Metrics from OpenTelemetry auto-instrumentation are not listed.
 
-The code emits 59 metric names.
+The code emits 63 metric names.
 
 | Metric | Type | Emitted in | Description |
 |---|---|---|---|
@@ -19,6 +19,10 @@ The code emits 59 metric names.
 | `conserver.lib.vcon_redis.get_vcon_storage_hit` | counter | `common/lib/vcon_redis.py` | A `VconRedis.get_vcon` call missed Redis and found the vCon in storage. |
 | `conserver.link.count` | counter | `conserver/main.py` | Link runs. Attributes are `link_name` and `outcome`, which is `success`, `halt` or `error`. |
 | `conserver.link.datatrails.event_creation_failures` | counter | `conserver/links/datatrails/__init__.py` | Failed DataTrails event creation. |
+| `conserver.link.decide.failures` | counter | `conserver/links/decide/__init__.py` | Failed `decide` requests, after any retries. Attributes are `link.name`, `backend` and `model`. |
+| `conserver.link.decide.input_tokens` | counter | `conserver/links/decide/__init__.py` | Input tokens the decision API reported for `decide` requests. Attributes are `link.name`, `backend` and `model`. |
+| `conserver.link.decide.tags_applied` | counter | `conserver/links/decide/__init__.py` | Tags the `decide` link added. Attributes are `link.name`, `backend` and `model`. |
+| `conserver.link.decide.time` | histogram | `conserver/links/decide/__init__.py` | `decide` request time in seconds, including retries. Attributes are `link.name`, `backend` and `model`. |
 | `conserver.link.deepgram.confidence` | histogram | `conserver/links/deepgram_link/__init__.py` | Deepgram transcript confidence. Not recorded when the link goes through a LiteLLM proxy. |
 | `conserver.link.deepgram.transcription_failures` | counter | `conserver/links/deepgram_link/__init__.py` | Failed Deepgram transcriptions, including results below `minimum_confidence`. |
 | `conserver.link.deepgram.transcription_time` | histogram | `conserver/links/deepgram_link/__init__.py` | Deepgram transcription time in seconds. |

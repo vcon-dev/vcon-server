@@ -11,7 +11,7 @@ A default of `none` means the read returns nothing when the variable is unset. `
 
 Each process reads these values when it starts, so restart it after a change. For help choosing values, see the [environment guide](../configuration/environment-variables.md).
 
-The code reads 45 variables.
+The code reads 46 variables.
 
 | Variable | Default | Type | Read in | Description |
 |---|---|---|---|---|
@@ -46,6 +46,7 @@ The code reads 45 variables.
 | `SXT_VCON_TABLENAME` | none | string | `common/storage/spaceandtime/__init__.py` | Table name for the `spaceandtime` storage adapter. |
 | `SXT_VCON_TABLE_WRITE_BISCUI` | none | string | `common/storage/spaceandtime/__init__.py` | Write biscuit for the `spaceandtime` storage adapter. The code reads this exact name, which lacks the final `T` of the Python constant `SXT_VCON_TABLE_WRITE_BISCUIT`. |
 | `TICK_INTERVAL` | `5000` | integer | `common/settings.py` | Read into `settings`, but no code uses that setting. |
+| `TYPESAFE_API_KEY` | none | string | `conserver/links/decide/__init__.py` | API key for the `decide` link when its `api_key` option is unset. |
 | `UUID8_DOMAIN_NAME` | a domain set in code | string | `common/vcon.py` | Read into a constant in `common/vcon.py`, but no code uses that constant. |
 | `VCON_CONTEXT_EXPIRY` | `86400` | integer | `common/settings.py` | Seconds before ingress context data expires in Redis. |
 | `VCON_DLQ_EXPIRY` | `604800` | integer | `common/settings.py` | TTL in seconds for a vCon in a dead letter queue. The ingress DLQ sets the TTL to this value. The storage DLQ only raises a lower TTL. `0` leaves the existing TTL alone. |
