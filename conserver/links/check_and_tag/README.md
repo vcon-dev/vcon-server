@@ -34,14 +34,15 @@ The link accepts the following configuration options:
 | Option | Description | Default |
 |--------|-------------|--------|
 | `tag_name` | The name of the tag to apply if evaluation is positive | Required |
+| `tag_value` | The value of the tag to apply if evaluation is positive | Required |
 | `evaluation_question` | The question to evaluate against the dialog content | Required |
 | `analysis_type` | The type assigned to the analysis output | "tag_evaluation" |
-| `model` | The OpenAI model to use | "gpt-5" |
+| `model` | The OpenAI model to use | "gpt-6-luna" |
 | `sampling_rate` | Rate at which to run the analysis (1 = 100%, 0.5 = 50%, etc.) | 1 |
-| `temperature` | The temperature parameter for the OpenAI API | 0.2 |
 | `source.analysis_type` | The type of analysis to use as source | "transcript" |
-| `source.text_location` | The JSON path to the text within the source analysis | "body.paragraphs.transcript" |
+| `source.text_location` | The JSON path to the text within the source analysis | "body" |
 | `response_format` | Format specification for the OpenAI API response | `{"type": "json_object"}` |
+| `reasoning_effort` | Sent as `reasoning_effort` on the call. Set `None` to leave it out for a model or proxy that rejects it | "low" |
 | `OPENAI_API_KEY` | The OpenAI API key (required but not defined in defaults) | None |
 
 ## Usage Example
@@ -55,9 +56,10 @@ run(
     link_name="check_and_tag",
     opts={
         "OPENAI_API_KEY": "your-openai-api-key",
-        "tag_name": "portal:eval_proper_greeting",
-        "evaluation_question": "Did the specialist identify United Way 211 with a warm tone and thank the caller?",
-        "model": "gpt-5"
+        "tag_name": "eval",
+        "tag_value": "proper_greeting",
+        "evaluation_question": "Did the agent greet the caller by name and thank them for calling?",
+        "model": "gpt-6-luna"
     }
 )
 ```
@@ -68,7 +70,7 @@ You can customize the tag evaluation process by modifying the `evaluation_questi
 
 Example evaluation questions:
 
-- **Greeting Quality**: "Did the specialist identify United Way 211 with a warm tone and thank the caller?"
+- **Greeting Quality**: "Did the agent greet the caller by name and thank them for calling?"
 - **Issue Resolution**: "Was the customer's primary issue resolved during this conversation?"
 
 - **Service Quality**: "Did the specialist demonstrate active listening and empathy throughout the conversation?"
@@ -77,25 +79,19 @@ Example evaluation questions:
 
 The link handles errors as follows:
 
-- Exponential backoff retry mechanism for API calls
-- JSON parsing error handling for evaluation responses
-- Logging of errors and performance metrics
-- Graceful handling of missing required parameters (tag_name, evaluation_question)
+- Rate limits (429), 5xx responses and connection errors are retried with exponential backoff, up to 6 attempts. After the last attempt the original error is raised.
+- Any other API error, such as 400, 401, 403, 404 (for example a shut down model) or 422, is raised on the first attempt without retrying.
+- A reply that is not valid JSON raises.
+- A failed model call or JSON parse increments `conserver.link.openai.evaluation_failures`, and the vCon goes to the dead letter queue.
+- A missing `tag_name`, `tag_value` or `evaluation_question` raises `ValueError`.
 
 ## Testing
 
-The link has tests for all functionality. To run the tests with actual OpenAI API calls (optional):
+The tests mock Redis and the OpenAI client, so they need no network or API key:
 
 ```bash
-# Set environment variables
-export OPENAI_API_KEY="your-api-key"
-export RUN_OPENAI_CHECK_TAG_TESTS=1
-
-# Run the tests
-pytest conserver/links/check_and_tag/tests/test_check_and_tag.py
+uv run pytest conserver/links/check_and_tag
 ```
-
-Without setting `RUN_OPENAI_CHECK_TAG_TESTS=1`, tests will run with mocked API responses.
 
 ## Metrics and Monitoring
 
@@ -103,7 +99,6 @@ The link emits several metrics for monitoring:
 
 - `conserver.link.openai.tags_applied`: Number of tags applied per run
 - `conserver.link.openai.evaluation_time`: Time taken for evaluation
-- `conserver.link.openai.json_parse_failures`: Count of JSON parsing failures
 - `conserver.link.openai.evaluation_failures`: Count of overall evaluation failures
 
 ## Integration with vCon Structure

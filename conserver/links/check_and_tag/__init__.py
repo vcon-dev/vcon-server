@@ -4,8 +4,10 @@ from lib.logging_utils import init_logger
 from lib.openai_client import get_openai_client
 import logging
 import json
+from openai import APIConnectionError, APIStatusError, RateLimitError
 from tenacity import (
     retry,
+    retry_if_exception,
     stop_after_attempt,
     wait_exponential,
     before_sleep_log,
@@ -29,18 +31,31 @@ AUDIT_META = {
 
 default_options = {
     "analysis_type": "tag_evaluation",
-    "model": "gpt-5",
+    "model": "gpt-6-luna",
     "sampling_rate": 1,
     "source": {
         "analysis_type": "transcript",
         "text_location": "body",
     },
     "response_format": {"type": "json_object"},
-    # Note: GPT-5 supports additional parameters like:
-    "verbosity": "low",  # , "medium", "high" (controls response detail)
-    "minimal_reasoning": True  # true/false (for faster responses)
-    # - CFG (Context-Free Grammar) for structured outputs
+    # Sent as reasoning_effort on the Chat Completions call. Set to None to
+    # leave it out, for a model or proxy that rejects the parameter.
+    "reasoning_effort": "low",
 }
+
+
+def is_retryable_error(exc):
+    """Retry rate limits, 5xx responses and connection errors, nothing else.
+
+    A 400, 401, 403, 404 or 422 fails the same way on every attempt, so
+    retrying it only delays the vCon on its way to the dead letter queue.
+    APITimeoutError is a subclass of APIConnectionError.
+    """
+    if isinstance(exc, (RateLimitError, APIConnectionError)):
+        return True
+    if isinstance(exc, APIStatusError):
+        return exc.status_code >= 500
+    return False
 
 
 def get_analysis_for_type(vcon, index, analysis_type):
@@ -51,32 +66,35 @@ def get_analysis_for_type(vcon, index, analysis_type):
 
 
 @retry(
+    retry=retry_if_exception(is_retryable_error),
     wait=wait_exponential(multiplier=2, min=1, max=65),
     stop=stop_after_attempt(6),
     before_sleep=before_sleep_log(logger, logging.INFO),
+    reraise=True,
 )
-def generate_tag_evaluation(transcript, evaluation_question, model,  client, response_format) -> str:
+def generate_tag_evaluation(
+    transcript, evaluation_question, model, client, response_format, reasoning_effort=None
+) -> str:
     messages = [
         {
-            "role": "system", 
-            "content": "You are a helpful assistant that evaluates text against specific questions and provides yes/no answers."
+            "role": "system",
+            "content": "You are a helpful assistant that evaluates text against specific questions and provides yes/no answers.",
         },
         {
-            "role": "user", 
+            "role": "user",
             "content": (
                 f"Question: {evaluation_question}\n\nText to evaluate:\n{transcript}\n\n"
                 "Please answer with a JSON object containing a single key 'applies' with a boolean value "
                 "(true if the tag applies, false if it doesn't)."
-            )
+            ),
         },
     ]
 
-    response = client.chat.completions.create(
-        model=model, 
-        messages=messages, 
-        response_format=response_format
-    )
-    
+    request = {"model": model, "messages": messages, "response_format": response_format}
+    if reasoning_effort is not None:
+        request["reasoning_effort"] = reasoning_effort
+    response = client.chat.completions.create(**request)
+
     return response.choices[0].message.content
 
 
@@ -90,6 +108,10 @@ def run(
     merged_opts = default_options.copy()
     merged_opts.update(opts)
     opts = merged_opts
+
+    for removed in ("verbosity", "minimal_reasoning"):
+        if removed in opts:
+            logger.warning("%s ignores the removed %s option; use reasoning_effort", link_name, removed)
 
     # Validate required parameters
     if not opts.get("tag_name"):
@@ -162,9 +184,10 @@ def run(
                 evaluation_question=opts["evaluation_question"],
                 model=opts["model"],
                 client=client,
-                response_format=opts.get("response_format", {"type": "json_object"})
+                response_format=opts.get("response_format", {"type": "json_object"}),
+                reasoning_effort=opts.get("reasoning_effort"),
             )
-            
+
             # Parse the response to get evaluation result
             analysis_data = json.loads(analysis_json_str)
             applies = analysis_data.get("applies", False)
@@ -174,7 +197,7 @@ def run(
                 "tag": f"{opts['tag_name']}:{opts['tag_value']}",
                 "applies": applies,
             }
-            
+
             # Add the structured analysis to the vCon
             vendor_schema = {}
             vendor_schema["model"] = opts["model"]
@@ -189,38 +212,51 @@ def run(
                     "vendor_schema": vendor_schema,
                 },
             )
-            
+
             # Apply tag if evaluation is positive
             if applies:
                 vCon.add_tag(tag_name=opts["tag_name"], tag_value=opts["tag_value"])
                 logger.info(f"Applied tag: {opts['tag_name']}:{opts['tag_value']} (evaluation: {applies})")
                 increment_counter(
                     "conserver.link.openai.tags_applied",
-                    attributes={"analysis_type": opts['analysis_type'], "tag_name": opts['tag_name'], "tag_value": opts['tag_value'], "link.name": link_name},
+                    attributes={
+                        "analysis_type": opts['analysis_type'],
+                        "tag_name": opts['tag_name'],
+                        "tag_value": opts['tag_value'],
+                        "link.name": link_name,
+                    },
                 )
             else:
                 logger.info(f"Tag not applied: {opts['tag_name']}:{opts['tag_value']} (evaluation: {applies})")
         except Exception as e:
             logger.error(
-                "Failed to generate analysis for vCon %s after multiple retries: %s",
+                "Failed to generate analysis for vCon %s: %s",
                 vcon_uuid,
                 e,
             )
             increment_counter(
                 "conserver.link.openai.evaluation_failures",
-                attributes={"analysis_type": opts['analysis_type'], "tag_name": opts['tag_name'], "tag_value": opts['tag_value'], "link.name": link_name},
+                attributes={
+                    "analysis_type": opts['analysis_type'],
+                    "tag_name": opts['tag_name'],
+                    "tag_value": opts['tag_value'],
+                    "link.name": link_name,
+                },
             )
             raise e
 
         record_histogram(
             "conserver.link.openai.evaluation_time",
             time.time() - start,
-            attributes={"analysis_type": opts['analysis_type'], "tag_name": opts['tag_name'], "tag_value": opts['tag_value'], "link.name": link_name},
+            attributes={
+                "analysis_type": opts['analysis_type'],
+                "tag_name": opts['tag_name'],
+                "tag_value": opts['tag_value'],
+                "link.name": link_name,
+            },
         )
 
     vcon_redis.store_vcon(vCon)
     logger.info(f"Finished check_and_tag - {module_name}:{link_name} plugin for: {vcon_uuid}")
 
     return vcon_uuid
-
-
