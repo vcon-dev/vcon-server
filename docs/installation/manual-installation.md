@@ -85,7 +85,7 @@ LOGGING_CONFIG_FILE=common/logging_dev.conf
 
 The sample `LOGGING_CONFIG_FILE` points at a path that no longer exists, and the sample `CONSERVER_CONFIG_FILE` is empty. Either one stops the server. See the [environment reference](../reference/environment.md) for the rest.
 
-The code imports from `common/`, `conserver/` and `api/` as top-level paths, so set `PYTHONPATH` in each shell. With these paths, `import vcon` loads `common/vcon.py`.
+The code imports from `common/`, `conserver/` and `api/` as top-level paths, so set `PYTHONPATH` in each shell. `import vcon` loads vcon-lib from the virtual environment.
 
 ```bash
 export PYTHONPATH=.:common:conserver:api

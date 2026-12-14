@@ -34,7 +34,7 @@ The adapter merges your options over the defaults. A missing `kb_id`, `email` or
 
 ## Check the rendering
 
-The first line is a `YYYY-MM-DD` date, because Utopia dates a document from that line. The date comes from `created_at`, or else the first dialog `start`.
+The first line is a `YYYY-MM-DD` date, because Utopia dates a document from that line. The date comes from `created_at`, or else the first dialog or session `start`.
 
 ```text
 2026-09-18
@@ -57,12 +57,13 @@ Source: vCon 018f4a2e-7b1c-8000-9000-000000000001, created 2026-09-18T14:02:00Z.
 The rendering includes:
 
 - Party names, phone numbers, email addresses and roles.
-- One sentence per dialog.
+- On a core-05 vCon, one sentence per session naming every party in it. Dialogs list only the parties who contributed, so this is where the listeners appear.
+- One sentence per dialog. A core-05 placeholder Dialog `{}` has none.
 - `summary` analysis.
 - `transcript` and `wtf_transcription` analysis.
 - `tags` attachments.
 - One lawful basis sentence.
-- A source line with `amended` or `redacted` references.
+- A source line with `amended` or `redacted` references, or the core-05 `amended_from` and `redacted_from`.
 
 This content leaves the server, so treat the knowledge base as a store of conversation data.
 

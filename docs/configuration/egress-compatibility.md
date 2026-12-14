@@ -1,6 +1,6 @@
 # Egress format compatibility
 
-The server keeps every vCon on the current spec, `vcon: "0.4.0"`. Some downstream consumers still expect an older schema. `EGRESS_FORMAT_VERSION` lets a deployment send those consumers the old format while the pipeline stays on the current one.
+The server keeps every vCon on the current spec, `vcon: "0.4.0"`, or `0.5.0` once the [`migrate_core_05`](../reference/links/migrate-core-05.md) link has run on it. Some downstream consumers still expect an older schema. `EGRESS_FORMAT_VERSION` lets a deployment send those consumers the old format while the pipeline stays on the current one.
 
 ![Flow from the canonical vCon in Redis through the egress points and the to_legacy steps](../diagrams/D11-egress-compatibility.svg)
 
@@ -74,6 +74,8 @@ See the [dead letter queue](../operations/dead-letter-queue.md).
 
 ## Read legacy data from storage
 
-A converted copy returns to the current spec when the server reads it back. On a Redis miss, `VconRedis.get_vcon` and the API read path both load from storage, rename the fields up, stamp `vcon: "0.4.0"` and cache the result. The canonical copy in Redis stays on the current spec.
+A converted copy returns to the current spec when the server reads it back. On a Redis miss, `VconRedis.get_vcon` and the API read path both load from storage, rename the fields up, stamp `vcon: "0.4.0"` and cache the result. A converted copy of a `0.5.0` vCon still carries `sessions`, so it is stamped `0.5.0` instead. The canonical copy in Redis stays on the current spec.
+
+The conversion renames fields only. On a `0.5.0` vCon it leaves `sessions`, `events`, `redacted_from` and `amended_from` in place and does not rebuild `0.4.0` Dialogs, so a `0.0.1` consumer does not get a `0.0.1` shape from it. Keep a deployment that sets `EGRESS_FORMAT_VERSION` off the `migrate_core_05` link until its consumers read `0.5.0`.
 
 A [follower](yaml-configuration.md#pull-from-another-server) that pulls from a server with this setting on receives the legacy format and writes it to Redis as it arrives. `VconRedis.get_vcon` renames the fields on read.

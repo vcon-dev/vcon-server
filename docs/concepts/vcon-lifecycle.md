@@ -17,7 +17,7 @@ The states combine where the id sits and where the body sits. Wrapping up pushes
 
 `POST /vcon/ingress` takes ids only. An id found neither in Redis nor in storage is logged and skipped. See the [API reference](../reference/api.md) for the requests and [authentication](../configuration/authentication.md) for the keys.
 
-The API validates some party and dialog fields, such as `tel`, `url` and `mimetype`, and checks that dialog party indexes exist. It does not inspect `analysis` or `attachments`. Unknown top-level fields stay. The model adds defaults for `subject`, `redacted`, `appended`, `group` and the four arrays, sets `tel` to null on each party, and sets `duration`, `start`, `parties`, `url`, `mimetype` and `alg` to null on each dialog when they are absent. It also rewrites `created_at` in ISO form. Attachment and analysis entries stay as sent.
+The API validates some party and dialog fields, such as `tel`, `url` and `mimetype`, and checks that dialog party indexes exist. It does not inspect `analysis` or `attachments`. Unknown top-level fields stay. For a `0.4.0` or older vCon the model adds defaults for `subject`, `redacted`, `appended`, `group` and the four arrays, sets `tel` to null on each party, and sets `duration`, `start`, `parties`, `url`, `mimetype` and `alg` to null on each dialog when they are absent. A `0.5.0` vCon keeps only the fields the producer sent, so a placeholder Dialog `{}` stays empty and `sessions`, `events` and `extensions` pass through. The API also rewrites `created_at` in ISO form. Attachment and analysis entries stay as sent.
 
 The intake and follower writes skip the spec pass described below, so the stored body keeps the `vcon` value and field names the producer sent until a `VconRedis` write replaces them.
 
@@ -25,15 +25,18 @@ The intake and follower writes skip the spec pass described below, so the stored
 
 A worker pops the id and runs the chain for that list. [Chains and pipelines](../configuration/chains-and-pipelines.md) describes the run order, and [workers](../configuration/workers.md) describes who does the popping.
 
-Links load the body through `lib.vcon_redis.VconRedis`, which returns the `Vcon` class in `common/vcon.py`. They add to it with `add_analysis` and `add_tag`, then store it again. [Lawful basis](lawful-basis.md) has a diagram of the object and what touches each part.
+Links load the body through `lib.vcon_redis.VconRedis`, which returns `lib.server_vcon.Vcon`. That is vcon-lib's `Vcon` on a 0.5.0 vCon, and the server's previous behaviour, unchanged, on an older one. They add to it with `add_analysis` and `add_tag`, then store it again. [Lawful basis](lawful-basis.md) has a diagram of the object and what touches each part.
 
 Each read through `VconRedis` runs `normalize_legacy_fields`, which renames older fields. Each write runs `_enforce_spec_on_write`, which also does the following:
 
-- Sets `vcon` to `0.4.0`.
+- Keeps `vcon` at `0.5.0` on a core-05 vCon: one that declares `0.5.0`, or declares no version or a legacy one and has a core-05 top-level key such as `sessions` or `events`. Sets `vcon` to `0.4.0` on anything else.
 - Drops an empty `group` and an empty `redacted`.
 - Sets `encoding` to `json` on an analysis or attachment entry with a dict or list `body`.
+- On a `0.5.0` vCon only: drops null fields at the top level and in parties and dialogs, drops an empty or null `amended` or `appended`, and adds to `extensions` every extension in use that it does not list yet, such as `lawful_basis` or `wtf_transcription`.
 
-The write pass adds no missing attachment fields. An attachment from `add_tag` has no `party`, `dialog` or `start`, and stays that way. `add_tag` also writes its list as a JSON string with `encoding: json`, the older shape. Readers in the server accept both forms.
+The write pass adds no missing attachment fields. `add_tag` writes them itself: see [tag](../reference/links/tag.md) for the shape on each version. Readers in the server accept a tags list as a JSON string or as the list itself.
+
+The server never migrates a vCon on its own. A `0.4.0` vCon stays `0.4.0` until the [`migrate_core_05`](../reference/links/migrate-core-05.md) link runs on it, and a `0.5.0` vCon is never written back as `0.4.0`.
 
 ## Track the body TTL
 

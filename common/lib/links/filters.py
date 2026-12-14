@@ -2,7 +2,7 @@ import json
 import random
 from typing import Literal, Optional, TypedDict
 from lib.logging_utils import init_logger
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 logger = init_logger(__name__)
 

@@ -1,5 +1,5 @@
 import vcon_fixture
-import vcon
+from lib import server_vcon
 import json
 import pytest
 
@@ -8,7 +8,7 @@ _vcon = vcon_fixture.generate_mock_vcon()
 
 def test_encoding():
     print("test_vcon:", _vcon)
-    test_vcon = vcon.Vcon(_vcon)
+    test_vcon = server_vcon.Vcon(_vcon)
 
     # Spec (draft-ietf-vcon-vcon-core-04 §2.3.2): with encoding "json" body is
     # the JSON value itself. A dict/list passed in is kept as-is and the

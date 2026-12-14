@@ -19,6 +19,7 @@ A link is one processing step in a chain. Each module lives in `conserver/links/
 | [detect_engagement](detect-engagement.md) | `links.detect_engagement` | Current | Adds analysis per dialog and an `engagement` tag |
 | [hugging_llm_link](hugging-llm.md) | `links.hugging_llm_link` | Known issue | Fails when it reaches a transcript |
 | [tag](tag.md) | `links.tag` | Current | Adds tags |
+| [migrate_core_05](migrate-core-05.md) | `links.migrate_core_05` | Current | Migrates the vCon from `0.4.0` to `0.5.0` (core-05) |
 | [tag_router](tag-router.md) | `links.tag_router` | Current | None. Pushes the uuid to other lists |
 | [jq_link](jq.md) | `links.jq_link` | Current | None. Filters the chain |
 | [sampler](sampler.md) | `links.sampler` | Current | None. Filters the chain |

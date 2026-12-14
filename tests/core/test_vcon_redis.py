@@ -2,7 +2,7 @@ import json
 from copy import deepcopy
 from unittest.mock import MagicMock, patch
 
-import vcon
+from lib import server_vcon
 
 from lib.vcon_compat import normalize_legacy_fields
 from lib.vcon_redis import VconRedis
@@ -16,7 +16,7 @@ def _load_sample_vcon_dict():
 @patch("lib.vcon_redis.redis")
 def test_store_vcon(mock_redis):
     vcon_redis = VconRedis()
-    vcon_obj = vcon.Vcon(_load_sample_vcon_dict())
+    vcon_obj = server_vcon.Vcon(_load_sample_vcon_dict())
     mock_json = mock_redis
 
 
@@ -39,7 +39,7 @@ def test_get_vcon(mock_redis):
 
     expected_vcon_dict = deepcopy(vcon_dict)
     normalize_legacy_fields(expected_vcon_dict)
-    expected_vcon = vcon.Vcon(expected_vcon_dict)
+    expected_vcon = server_vcon.Vcon(expected_vcon_dict)
 
     assert expected_vcon.to_dict() == loaded_vcon.to_dict()
 

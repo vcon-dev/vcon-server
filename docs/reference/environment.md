@@ -46,7 +46,6 @@ The code reads 45 variables.
 | `SXT_VCON_TABLENAME` | none | string | `common/storage/spaceandtime/__init__.py` | Table name for the `spaceandtime` storage adapter. |
 | `SXT_VCON_TABLE_WRITE_BISCUI` | none | string | `common/storage/spaceandtime/__init__.py` | Write biscuit for the `spaceandtime` storage adapter. The code reads this exact name, which lacks the final `T` of the Python constant `SXT_VCON_TABLE_WRITE_BISCUIT`. |
 | `TICK_INTERVAL` | `5000` | integer | `common/settings.py` | Read into `settings`, but no code uses that setting. |
-| `UUID8_DOMAIN_NAME` | a domain set in code | string | `common/vcon.py` | Read into a constant in `common/vcon.py`, but no code uses that constant. |
 | `VCON_CONTEXT_EXPIRY` | `86400` | integer | `common/settings.py` | Seconds before ingress context data expires in Redis. |
 | `VCON_DLQ_EXPIRY` | `604800` | integer | `common/settings.py` | TTL in seconds for a vCon in a dead letter queue. The ingress DLQ sets the TTL to this value. The storage DLQ only raises a lower TTL. `0` leaves the existing TTL alone. |
 | `VCON_INDEX_EXPIRY` | `86400` | integer | `common/settings.py` | Seconds before the search index keys written by the API expire. |
@@ -58,6 +57,7 @@ The code reads 45 variables.
 | `VCON_SORTED_SET_NAME` | `vcons` | string | `common/settings.py` | Name of the Redis sorted set that orders vCons by timestamp. |
 | `VCON_STORAGE` | `""` | string | `common/settings.py` | PostgreSQL connection string. When set, `api/api.py` defines a Peewee model on it, but no code uses that model. |
 | `VCON_STORAGE_FALLBACK_ENABLED` | `true` | boolean | `common/settings.py` | When true, a Redis miss in `VconRedis.get_vcon` tries the configured storage backends and caches the first hit back in Redis. `true`, `1` and `yes` count as true, in any case. |
+| `VCON_UUID8_DOMAIN` | `conserver.io` | string | `common/settings.py` | Domain whose SHA-1 hash fills the uuid8 bits of each vCon that `Vcon.build_new` creates. A deployment that wants new vCon uuids to keep the domain bits they had before sets this to the domain it used before. |
 | `WEVIATE_API_KEY` | none | string | `common/settings.py` | Read into `settings`, but no code uses that setting. The spelling is the one in the code. |
 | `WEVIATE_HOST` | `localhost:8000` | string | `common/settings.py` | Read into `settings`, but no code uses that setting. The spelling is the one in the code. |
 

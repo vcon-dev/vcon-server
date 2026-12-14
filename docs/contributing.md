@@ -43,7 +43,7 @@ Four directories go on the Python path: the repo root, `common`, `conserver` and
 - Shared code imports from `lib`, for example `from lib.vcon_redis import VconRedis`.
 - Queue work goes through `VconQueue` in `lib.queue`.
 - Links live in `conserver/links/` and load as `links.<name>`. Storage adapters load as `storage.<name>`.
-- `import vcon` finds `common/vcon.py` first, not the `vcon` package from `pyproject.toml`. Links run on the local class, so read that file to see which methods exist.
+- `import vcon` is vcon-lib, the `vcon` package from `pyproject.toml`. Links run on `lib.server_vcon.Vcon`, a vcon-lib subclass that handles vCons older than 0.5.0 exactly as the server always has and accepts the server's older call shapes. Import `Vcon` from there. Inside the server `vcon.Vcon` also names it, for links written that way.
 
 To run a script outside pytest, set the path yourself:
 
@@ -118,7 +118,7 @@ Follow these rules:
 - Take every claim from the code. Old docs drift.
 - Never hand edit a generated page: [environment](reference/environment.md), [ports](reference/ports.md), [API routes](reference/api-routes.md) and [metrics](reference/metrics.md). Edit the code, or `scripts/docs/descriptions.yml` for the prose, then rerun the check.
 - Change a diagram in its `.mmd` source and commit the SVG. See `docs/diagrams/README.md`.
-- Example vCons use `"vcon": "0.4.0"`.
+- Example vCons use `"vcon": "0.4.0"`, unless the example is about core-05 (`"0.5.0"`, Sessions and Events).
 - Link to reference pages. Do not copy them.
 
 ## Add a link, adapter or tracer

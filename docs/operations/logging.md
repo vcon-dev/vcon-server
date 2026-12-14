@@ -49,7 +49,7 @@ The plain text format is `%(asctime)s - %(name)s - %(levelname)s - %(message)s`.
 |--------|--------|
 | `main` | `conserver/main.py` |
 | `api` | `api/api.py` |
-| `vcon` | `common/vcon.py` |
+| `vcon` | vcon-lib, the `vcon` package. The config sets it to `WARNING`, because vcon-lib logs each vCon it builds or edits at `INFO` |
 | `uvicorn` | The web server |
 | `root` | Everything else. Modules log under their own names, such as `links.tag`, `storage.base` and `lib.vcon_redis`, and pass up to `root` |
 

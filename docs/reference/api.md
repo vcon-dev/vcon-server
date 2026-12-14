@@ -279,7 +279,7 @@ Behaviour to plan around:
 
 | Field | Rule |
 |---|---|
-| `vcon` | Required string. The model requires it even though the spec marks it optional. Use `"0.4.0"` |
+| `vcon` | Required string. The model requires it even though the spec marks it optional. Use `"0.4.0"` or `"0.5.0"`. A `0.5.0` body is stored with only the fields it was sent with, and the model adds no defaults to it |
 | `uuid` | Required UUID |
 | `created_at` | Required datetime |
 | `parties[].tel` | Must look like a phone number. An empty string counts as absent. `Anonymous` fails |

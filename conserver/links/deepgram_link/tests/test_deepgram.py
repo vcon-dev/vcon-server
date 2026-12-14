@@ -2,7 +2,7 @@ import os
 import pytest
 from unittest.mock import patch, MagicMock
 from links.deepgram_link import run
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 @pytest.fixture
 def vcon_with_no_valid_dialog():
@@ -128,7 +128,7 @@ def test_deepgram_integration_real_api(tmp_path):
     Integration test: runs Deepgram transcription on a real public audio file if DEEPGRAM_KEY is set.
     """
     from links.deepgram_link import run
-    from vcon import Vcon
+    from lib.server_vcon import Vcon
     from links.deepgram_link import VconRedis
 
     # Public WAV fixture committed to this repo. The path was ``server/links/``

@@ -72,9 +72,6 @@ environment:
     SXT_VCON_TABLENAME: Table name for the `spaceandtime` storage adapter.
     SXT_VCON_TABLE_WRITE_BISCUI: Write biscuit for the `spaceandtime` storage adapter. The code reads this exact name, which lacks the final `T` of the Python constant `SXT_VCON_TABLE_WRITE_BISCUIT`.
     TICK_INTERVAL: Read into `settings`, but no code uses that setting.
-    UUID8_DOMAIN_NAME:
-      description: Read into a constant in `common/vcon.py`, but no code uses that constant.
-      default: a domain set in code
     VCON_CONTEXT_EXPIRY: Seconds before ingress context data expires in Redis.
     VCON_DLQ_EXPIRY: TTL in seconds for a vCon in a dead letter queue. The ingress DLQ sets the TTL to this value. The storage DLQ only raises a lower TTL. `0` leaves the existing TTL alone.
     VCON_INDEX_EXPIRY: Seconds before the search index keys written by the API expire.
@@ -86,6 +83,7 @@ environment:
     VCON_SORTED_SET_NAME: Name of the Redis sorted set that orders vCons by timestamp.
     VCON_STORAGE: PostgreSQL connection string. When set, `api/api.py` defines a Peewee model on it, but no code uses that model.
     VCON_STORAGE_FALLBACK_ENABLED: When true, a Redis miss in `VconRedis.get_vcon` tries the configured storage backends and caches the first hit back in Redis. `true`, `1` and `yes` count as true, in any case.
+    VCON_UUID8_DOMAIN: Domain whose SHA-1 hash fills the uuid8 bits of each vCon that `Vcon.build_new` creates. A deployment that wants new vCon uuids to keep the domain bits they had before sets this to the domain it used before.
     WEVIATE_API_KEY: Read into `settings`, but no code uses that setting. The spelling is the one in the code.
     WEVIATE_HOST: Read into `settings`, but no code uses that setting. The spelling is the one in the code.
 
@@ -149,6 +147,7 @@ metrics:
     conserver.link.jq.filter_errors: Errors applying the `jq_link` filter.
     conserver.link.jq.string_body_array_retries: Filter retries with string-only body arrays after a type error.
     conserver.link.jq.vcon_filtered_out: vCons the `jq_link` filter stopped.
+    conserver.link.migrate_core_05.count: Runs of the `migrate_core_05` link. Attribute is `outcome`, which is `migrated`, `already_0_5_0` or `error`.
     conserver.link.openai.analysis_failures: Failed analysis calls in the `analyze`, `analyze_and_label` and `analyze_vcon` links.
     conserver.link.openai.analysis_time: Analysis call time in seconds in the `analyze`, `analyze_and_label` and `analyze_vcon` links.
     conserver.link.openai.engagement_analysis_failures: Failed `detect_engagement` analysis calls.

@@ -7,7 +7,7 @@
 
 All metrics go through the helpers in `common/lib/metrics.py`. They publish only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and always through the OTLP gRPC exporter. `OTEL_METRIC_EXPORT_INTERVAL` sets the export interval. Metrics from OpenTelemetry auto-instrumentation are not listed.
 
-The code emits 58 metric names.
+The code emits 59 metric names.
 
 | Metric | Type | Emitted in | Description |
 |---|---|---|---|
@@ -33,6 +33,7 @@ The code emits 58 metric names.
 | `conserver.link.jq.filter_errors` | counter | `conserver/links/jq_link/__init__.py` | Errors applying the `jq_link` filter. |
 | `conserver.link.jq.string_body_array_retries` | counter | `conserver/links/jq_link/__init__.py` | Filter retries with string-only body arrays after a type error. |
 | `conserver.link.jq.vcon_filtered_out` | counter | `conserver/links/jq_link/__init__.py` | vCons the `jq_link` filter stopped. |
+| `conserver.link.migrate_core_05.count` | counter | `conserver/links/migrate_core_05/__init__.py` | Runs of the `migrate_core_05` link. Attribute is `outcome`, which is `migrated`, `already_0_5_0` or `error`. |
 | `conserver.link.openai.analysis_failures` | counter | `conserver/links/analyze/__init__.py`<br>`conserver/links/analyze_and_label/__init__.py`<br>`conserver/links/analyze_vcon/__init__.py` | Failed analysis calls in the `analyze`, `analyze_and_label` and `analyze_vcon` links. |
 | `conserver.link.openai.analysis_time` | histogram | `conserver/links/analyze/__init__.py`<br>`conserver/links/analyze_and_label/__init__.py`<br>`conserver/links/analyze_vcon/__init__.py` | Analysis call time in seconds in the `analyze`, `analyze_and_label` and `analyze_vcon` links. |
 | `conserver.link.openai.engagement_analysis_failures` | counter | `conserver/links/detect_engagement/__init__.py` | Failed `detect_engagement` analysis calls. |

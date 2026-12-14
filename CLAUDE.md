@@ -33,15 +33,16 @@ bash scripts/docs/check.sh
 
 It runs the generators, renders the diagrams and runs `mkdocs build --strict`. Never hand edit `docs/reference/environment.md`, `ports.md`, `api-routes.md` or `metrics.md`.
 
-## Import path trap
+## Import paths
 
 The path holds the repo root, `common`, `conserver` and `api` (`pytest.ini`, `docker/Dockerfile`). So:
 
-- `import vcon` resolves to `common/vcon.py`, not the `vcon` package in `pyproject.toml`. Check that file before you call a method.
+- `import vcon` is vcon-lib, the `vcon` package in `pyproject.toml`. Server code builds vCons with `Vcon` from `lib.server_vcon`, a subclass that runs vcon-lib's code on 0.5.0 vCons only. A vCon older than 0.5.0 (0.4.0, 0.0.1, no `vcon`) is loaded, edited and read exactly as the server's own class did before vcon-lib; `common/tests/test_legacy_vcons_unchanged.py` checks that byte for byte against `common/tests/fixtures/legacy_vcons_golden.json`. Do not regenerate that file to make a test pass. `build_new` makes a vCon in that older shape too, so new vCons do not turn 0.5.0 ahead of a customer's migration. The subclass also keeps the server's call shapes (`add_analysis(extra=...)`, `add_attachment(type=...)`, dict `add_party`/`add_dialog`). Read that module for what differs from vcon-lib.
 - Import shared code as `lib.*`: `from lib.vcon_redis import VconRedis`. Use `lib.queue.VconQueue` for queue work.
 - Links live in `conserver/links`, not `server/links`, and load as `links.<name>`.
 - Vendor transcribe modules are deprecated. Use `links.transcribe`.
 - Redis is plain Redis. RedisJSON and Redis Stack appear only in the migration path.
+- Importing `lib.server_vcon` points `vcon.Vcon` at the server's class, as `common/vcon.py` did by shadowing vcon-lib, so add-on links and a downstream image's links that write `from vcon import Vcon` keep working. `conserver/main.py` imports it before anything else. vcon-lib's own class is `vcon.vcon.Vcon`: never build that on stored data, since it migrates 0.4.0 on load, and `VconRedis.store_vcon` refuses to write a vCon migrated that way. `lib.server_vcon` also exposes `migrate_0_4_0_to_0_5_0`, `MigrationError`, `extensions_in_use` and `validate`.
 
 ## Consent boundary
 
@@ -49,6 +50,7 @@ Active consent management is outside this repo. The server carries and preserves
 
 ## Rules
 
-- Example vCons use `"vcon": "0.4.0"`.
+- Example vCons use `"vcon": "0.4.0"`, unless the example is about core-05 (`"0.5.0"`, Sessions and Events).
+- The server reads and writes both `0.4.0` and `0.5.0`. Use `lib.server_vcon.is_core_05()` to branch, and never stamp a `0.5.0` vCon back to `0.4.0`.
 - Keep personal and company names out of issues, commits and pull requests.
 - There is no product version. `pyproject.toml` holds a placeholder.

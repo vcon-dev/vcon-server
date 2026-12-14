@@ -2,7 +2,7 @@ import json
 import pytest
 from unittest.mock import patch, MagicMock
 from links.tag_router import run
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 @pytest.fixture
 def mock_vcon_redis():

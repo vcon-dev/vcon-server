@@ -37,7 +37,7 @@ from lib.vcon_redis import VconRedis
 # ponytail: shared retry policy. POST retries are safe here too: Utopia skips
 # an upload whose sha256 is already in the KB.
 from storage.vcon_mcp import _session
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 logger = init_logger(__name__)
 
@@ -113,6 +113,27 @@ def _dialog_sentence(d: dict, parties: List[dict]) -> str:
         sentence += f" lasting {round(duration)} seconds"
     if d.get("start"):
         sentence = f"On {_when(d['start'])}, {sentence}"
+    return sentence + "."
+
+
+def _session_sentence(s: dict, parties: List[dict]) -> str:
+    """'On 2025-02-27 at 16:44, Ann, Bob and Cy were in the conversation, which lasted 240 seconds.'
+
+    A core-05 Session lists every receiver, while its Dialogs list only the
+    contributors, so this is the sentence that names everyone present.
+    """
+    names = [_party_label(parties, i) for i in _flat_ints(s.get("parties"))]
+    if len(names) > 1:
+        who = f"{', '.join(names[:-1])} and {names[-1]}"
+    else:
+        who = "".join(names)
+    sentence = f"{who} were in the conversation" if len(names) > 1 else (
+        f"{who} was in the conversation" if names else "A conversation took place")
+    duration = s.get("duration")
+    if isinstance(duration, (int, float)) and duration > 0:
+        sentence += f", which lasted {round(duration)} seconds"
+    if s.get("start"):
+        sentence = f"On {_when(s['start'])}, {sentence}"
     return sentence + "."
 
 
@@ -204,6 +225,7 @@ def render(vcon: dict) -> Tuple[str, bool]:
     """
     parties = vcon.get("parties") or []
     dialogs = vcon.get("dialog") or []
+    sessions = vcon.get("sessions") or []
     analysis = vcon.get("analysis") or []
     attachments = vcon.get("attachments") or []
     uuid = vcon.get("uuid", "unknown")
@@ -211,14 +233,16 @@ def render(vcon: dict) -> Tuple[str, bool]:
     lines: List[str] = []
     # First non-empty line is the date Utopia uses as the document's date.
     day = _date(vcon.get("created_at")) or next(
-        (_date(d.get("start")) for d in dialogs if d.get("start")), "")
+        (_date(d.get("start")) for d in dialogs + sessions if (d or {}).get("start")), "")
     if day:
         lines += [day, ""]
     lines += [f"# Conversation {uuid}", ""]
     if vcon.get("subject"):
         lines += [f"Subject: {vcon['subject']}.", ""]
     lines += [_party_sentence(p or {}) for p in parties]
-    lines += [_dialog_sentence(d or {}, parties) for d in dialogs]
+    lines += [_session_sentence(x or {}, parties) for x in sessions]
+    # A core-05 placeholder Dialog ({}) stands for a removed Dialog; it has nothing to say.
+    lines += [_dialog_sentence(d, parties) for d in dialogs if d]
 
     def dialog_of(a: dict) -> dict:
         i = a.get("dialog")
@@ -253,10 +277,11 @@ def render(vcon: dict) -> Tuple[str, bool]:
     source = f"Source: vCon {uuid}"
     if vcon.get("created_at"):
         source += f", created {vcon['created_at']}"
-    for key in ("amended", "redacted"):
+    for key, verb in (("amended", "amended"), ("redacted", "redacted"),
+                      ("amended_from", "amended"), ("redacted_from", "redacted")):
         ref = vcon.get(key)
         if isinstance(ref, dict) and ref.get("uuid"):
-            source += f", {key} from vCon {ref['uuid']}"
+            source += f", {verb} from vCon {ref['uuid']}"
     lines.append(source + ".")
     return "\n".join(lines) + "\n", analysis_granted
 

@@ -38,7 +38,7 @@ The worker also sends the deprecated modules here. A chain entry of `module: lin
 
 ## Check the known issues
 
-`whisper_builtin` is the default vendor and does not work in the server image. It calls `vCon.transcribe()`, and the `Vcon` class in `common/vcon.py`, which is the class the worker imports, has no such method. The link raises `AttributeError` and the vCon goes to the dead letter queue. Always set `vendor` to one of the other four.
+`whisper_builtin` is the default vendor and does not work in the server image. It calls `vCon.transcribe()`, and `lib.server_vcon.Vcon`, which is the class the worker uses, has no such method. The link raises `AttributeError` and the vCon goes to the dead letter queue. Always set `vendor` to one of the other four.
 
 ## Read the return value
 

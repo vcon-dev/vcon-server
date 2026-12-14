@@ -1,6 +1,6 @@
 import pytest
 import warnings
-from vcon import Vcon
+from lib.server_vcon import Vcon
 import json
 
 """

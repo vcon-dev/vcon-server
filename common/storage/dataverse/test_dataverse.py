@@ -3,7 +3,7 @@ import json
 from unittest.mock import patch, MagicMock, ANY
 
 from lib.vcon_redis import VconRedis
-from vcon import Vcon
+from lib.server_vcon import Vcon
 from storage.dataverse import (
     save,
     get,

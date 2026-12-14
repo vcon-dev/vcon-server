@@ -11,7 +11,7 @@ import time
 from lib.logging_utils import init_logger
 from lib.metrics import record_histogram, increment_counter
 from lib.vcon_redis import VconRedis
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 try:
     from pymilvus import connections, Collection, FieldSchema, CollectionSchema, DataType, utility

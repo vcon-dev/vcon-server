@@ -34,15 +34,15 @@ uv sync --group conserver --group conserver-local
 
 ## Check the known issues
 
-Step 4 raises `TypeError`, because `_add_analysis_to_vcon` calls `add_analysis` with no `dialog`, which `common/vcon.py` requires. Any vCon that reaches that step goes to the dead letter queue.
+Step 4 calls `add_analysis` with no `dialog`, so the `llm_analysis` entry names no Dialog or Session it analyses.
 
-On the hosted API path the code also calls the async `analyze` method without awaiting it, so no request is made.
+On the hosted API path the code calls the async `analyze` method without awaiting it, so no request is made.
 
 `conserver/links/hugging_llm_link/main.py` defines a separate `HuggingLLMLink` class. It has no `run` function and the worker does not use it.
 
 ## Read the return value
 
-Returns the uuid when the vCon already has the analysis, has no transcript, or the model call fails. The failure in step 4 raises.
+Returns the uuid when the vCon already has the analysis, has no transcript, or the model call fails, and after it stores the analysis.
 
 ## Inspect the vCon changes
 

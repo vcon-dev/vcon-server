@@ -43,6 +43,14 @@ def do_vcon_parts_indexing(
         logger.error(f"Elasticsearch storage plugin: failed to insert: {new_part}, error: {e} ", exc_info=True)
 
 
+def _started_at(dialogs, sessions):
+    """Start of the first Dialog that has one, else of the first Session (core-05)."""
+    for entry in list(dialogs) + list(sessions):
+        if isinstance(entry, dict) and entry.get("start"):
+            return entry["start"]
+    return None
+
+
 def save(
     vcon_uuid,
     opts=default_options,
@@ -72,10 +80,12 @@ def save(
         # legacy attachment ``type`` key the index names below are built from.
         vcon_dict = to_configured_legacy(vcon_dict)
 
-        if not vcon_dict["dialog"]:
+        dialogs = vcon_dict.get("dialog") or []
+        sessions = vcon_dict.get("sessions") or []
+        if not dialogs and not sessions:
             return
 
-        started_at = vcon_dict["dialog"][0]["start"]
+        started_at = _started_at(dialogs, sessions)
 
         common_attributes = {
             "vcon_id": vcon_uuid,
@@ -137,11 +147,23 @@ def save(
 
         # Index the dialog - id=f"{vcon_uuid}_{dialog_index}"
         # TODO: Consider separate indexes for different dialog 'types'
-        for ind, dialog in enumerate(vcon_dict["dialog"]):
+        for ind, dialog in enumerate(dialogs):
+            if not dialog:
+                continue  # core-05 placeholder for a removed Dialog; the index keeps its position
             do_vcon_parts_indexing(
                 es=es,
                 part=dialog,
                 index_name=f"{index_prefix}vcon_dialog",
+                id=f"{vcon_dict['uuid']}_{ind}",
+                common_attributes=common_attributes,
+            )
+
+        # Index the sessions (core-05) - id=f"{vcon_uuid}_{session_index}"
+        for ind, session in enumerate(sessions):
+            do_vcon_parts_indexing(
+                es=es,
+                part=session,
+                index_name=f"{index_prefix}vcon_sessions",
                 id=f"{vcon_dict['uuid']}_{ind}",
                 common_attributes=common_attributes,
             )
@@ -162,6 +184,7 @@ def delete(
     - Attachments (by type) 
     - Analysis (by type)
     - Dialog
+    - Sessions
     
     Args:
         vcon_uuid: UUID of the vCon to delete

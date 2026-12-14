@@ -73,7 +73,7 @@ def get_transcription(vcon, index):
     Returns the transcript analysis dict if found, else None.
     """
     for a in vcon.analysis:
-        if a["dialog"] == index and a["type"] == "transcript":
+        if a.get("dialog") == index and a["type"] == "transcript":
             return a
     return None
 
@@ -515,7 +515,7 @@ def run(
 
     for index, dialog in enumerate(vCon.dialog):
         logger.debug(f"Processing dialog {index}: {dialog}")
-        if dialog["type"] != "recording":
+        if dialog.get("type") != "recording":
             logger.info(
                 "openai_transcribe plugin: skipping non-recording dialog %s in vCon: %s",
                 index,

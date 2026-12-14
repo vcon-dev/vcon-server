@@ -182,7 +182,7 @@ def _run_chain(span_provider, meter_reader, vcon_dict, tracing_on=True):
 
     import main as main_module
     from main import VconChainRequest
-    from vcon import Vcon
+    from lib.server_vcon import Vcon
 
     chain = {"name": "o6_chain", "links": ["mock_link"], "storages": [], "egress_lists": []}
     main_module.config = {"links": {"mock_link": {"module": "mock_module", "options": {}}}}
@@ -288,7 +288,7 @@ def test_no_attributes_when_no_endpoint_is_configured(span_exporter, monkeypatch
 def _run_chain_real_gate(provider):
     import main as main_module
     from main import VconChainRequest
-    from vcon import Vcon
+    from lib.server_vcon import Vcon
 
     chain = {"name": "o6_chain", "links": ["mock_link"], "storages": [], "egress_lists": []}
     main_module.config = {"links": {"mock_link": {"module": "mock_module", "options": {}}}}

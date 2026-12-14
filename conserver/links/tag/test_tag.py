@@ -1,7 +1,7 @@
 import json
 from unittest.mock import patch
 
-from vcon import Vcon
+from lib.server_vcon import Vcon
 
 from links.tag import run
 

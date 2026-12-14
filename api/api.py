@@ -51,6 +51,7 @@ from lib.metrics import increment_counter
 from lib.queue import VconQueue
 from lib.vcon_redis import VconRedis
 from lib.vcon_egress_compat import to_configured_legacy
+from lib.server_vcon import is_core_05
 import redis_mgr
 from redis_mgr import json_set_async, json_get_async, json_mget_async
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -363,6 +364,20 @@ class PartyEntry(BaseModel):
 
 
 # --- end vCon field validation ---
+
+
+def dump_inbound_vcon(inbound_vcon: "Vcon") -> dict:
+    """Turn a validated request body into the dict the API stores.
+
+    A 0.4.0 (or older) vCon gets the model's defaults, as it always has. A
+    0.5.0 vCon keeps only what the producer sent: the defaults (``redacted``,
+    ``appended``, ``group``, null dialog fields) are 0.4.0 shapes, and a
+    core-05 placeholder Dialog (``{}``) must stay empty.
+    """
+    dumped = inbound_vcon.model_dump()
+    if is_core_05(dumped):
+        return inbound_vcon.model_dump(exclude_unset=True)
+    return dumped
 
 
 class Vcon(BaseModel):
@@ -778,7 +793,7 @@ async def post_vcon(
     try:
         context = extract_otel_trace_context()
         
-        dict_vcon = inbound_vcon.model_dump()
+        dict_vcon = dump_inbound_vcon(inbound_vcon)
         dict_vcon["uuid"] = str(inbound_vcon.uuid)
         key = f"vcon:{str(dict_vcon['uuid'])}"
         created_at = datetime.fromisoformat(str(dict_vcon["created_at"]))
@@ -880,7 +895,7 @@ async def external_ingress_vcon(
     try:
         context = extract_otel_trace_context()
         
-        dict_vcon = inbound_vcon.model_dump()
+        dict_vcon = dump_inbound_vcon(inbound_vcon)
         dict_vcon["uuid"] = str(inbound_vcon.uuid)
         key = f"vcon:{str(dict_vcon['uuid'])}"
         created_at = datetime.fromisoformat(str(dict_vcon["created_at"]))

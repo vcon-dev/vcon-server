@@ -75,6 +75,30 @@ def _normalize_attachment(att: Dict[str, Any]) -> None:
         att["purpose"] = att.pop("type")
 
 
+def drop_null_fields(vcon_dict: Dict[str, Any]) -> Dict[str, Any]:
+    """Remove null-valued keys at the top level and in ``parties`` and ``dialog`` entries.
+
+    The API's request model fills absent fields with null (``subject``,
+    ``appended``, party ``tel``, dialog ``duration``, ``start``, ``parties``,
+    ``url``, ``mimetype``, ``alg``). No vCon parameter takes null, and core-05
+    validation rejects them (``amended_from: null``, ``url`` on an
+    ``incomplete`` Dialog), so they are dropped before a migration and on a
+    0.5.0 write. Analysis and attachment entries are left alone.
+
+    Mutates ``vcon_dict`` in place and returns it.
+    """
+    if not isinstance(vcon_dict, dict):
+        return vcon_dict
+    for key in [k for k, v in vcon_dict.items() if v is None]:
+        del vcon_dict[key]
+    for section in ("parties", "dialog"):
+        for entry in vcon_dict.get(section) or []:
+            if isinstance(entry, dict):
+                for key in [k for k, v in entry.items() if v is None]:
+                    del entry[key]
+    return vcon_dict
+
+
 def normalize_legacy_fields(vcon_dict: Dict[str, Any]) -> Dict[str, Any]:
     """Mutate ``vcon_dict`` in place, mapping legacy names to spec names.
 

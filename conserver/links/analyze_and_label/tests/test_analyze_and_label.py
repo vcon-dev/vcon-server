@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import patch, MagicMock, Mock
 
 from links.analyze_and_label import run, generate_analysis_with_labels, get_analysis_for_type
-from vcon import Vcon
+from lib.server_vcon import Vcon
 from lib.vcon_redis import VconRedis
 
 # Use a specific environment variable to control whether to run the real API tests

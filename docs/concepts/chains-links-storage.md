@@ -65,7 +65,7 @@ A filter link therefore keeps a vCon out of storage as well as out of later link
 
 The worker passes the `options` value from the config as it stands. A link with no `options` key receives `None`, not its `default_options`, so [write `options: {}`](../configuration/yaml-configuration.md#add-processing-links) even when you set nothing. A bare `options:` key also loads as `None`.
 
-Bundled links live in `conserver/links/` and load as `links.<name>`. They read and write the vCon through `lib.vcon_redis.VconRedis` and do queue work through `lib.queue.VconQueue`. Under the image `PYTHONPATH`, `import vcon` gives the `Vcon` class in `common/vcon.py`.
+Bundled links live in `conserver/links/` and load as `links.<name>`. They read and write the vCon through `lib.vcon_redis.VconRedis` and do queue work through `lib.queue.VconQueue`. `import vcon` gives vcon-lib, the `vcon` package from PyPI. The server's `Vcon` class is `lib.server_vcon.Vcon`, a subclass of vcon-lib's, and inside the server `vcon.Vcon` names it too. It runs vcon-lib's code on 0.5.0 vCons and handles older ones exactly as the server always has, so a 0.4.0 vCon stays 0.4.0.
 
 | Family | Links |
 |---|---|
