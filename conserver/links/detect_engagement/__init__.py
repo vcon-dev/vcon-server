@@ -2,9 +2,11 @@ from lib.redaction import safe_opts
 from lib.vcon_redis import VconRedis
 from lib.logging_utils import init_logger
 from lib.openai_client import get_openai_client
+from lib.openai_request import is_retryable_error, temperature_to_send
 import logging
 from tenacity import (
     retry,
+    retry_if_exception,
     stop_after_attempt,
     wait_exponential,
     before_sleep_log,
@@ -15,6 +17,7 @@ from lib.links.filters import is_included, randomly_execute_with_sampling
 from vcon import Vcon
 from pydash import get as pydash_get
 import os
+
 logger = init_logger(__name__)
 
 AUDIT_META = {
@@ -29,15 +32,18 @@ AUDIT_META = {
 default_options = {
     "prompt": "Did both the customer and the agent speak? Respond with 'true' if yes, 'false' if not. Respond with only 'true' or 'false'.",
     "analysis_type": "engagement_analysis",
-    "model": "gpt-4.1",
+    "model": "gpt-6-luna",
     "sampling_rate": 1,
-    "temperature": 0.2,
+    # Sent as reasoning.effort on the Responses call. Set to None to leave it
+    # out, for a model or proxy that rejects the parameter.
+    "reasoning_effort": "low",
     "source": {
         "analysis_type": "transcript",
         "text_location": "body.paragraphs.transcript",
     },
-    "OPENAI_API_KEY": os.getenv("OPENAI_API_KEY", "")  # Make it optional with empty default
+    "OPENAI_API_KEY": os.getenv("OPENAI_API_KEY", ""),  # Make it optional with empty default
 }
+
 
 def get_analysis_for_type(vcon, index, analysis_type):
     for a in vcon.analysis:
@@ -45,24 +51,29 @@ def get_analysis_for_type(vcon, index, analysis_type):
             return a
     return None
 
+
 @retry(
+    retry=retry_if_exception(is_retryable_error),
     wait=wait_exponential(multiplier=2, min=1, max=65),
     stop=stop_after_attempt(6),
     before_sleep=before_sleep_log(logger, logging.INFO),
+    reraise=True,
 )
-def check_engagement(transcript, prompt, model, temperature, client) -> bool:
+def check_engagement(transcript, prompt, model, client, reasoning_effort=None, temperature=None) -> bool:
     # The new responses API expects a single string or a list of message dicts as 'input'
     input_text = f"{prompt}\n\nTranscript: {transcript}"
 
-    response = client.responses.create(
-        model=model,
-        input=input_text,
-        temperature=temperature
-    )
-    
+    request = {"model": model, "input": input_text}
+    if reasoning_effort is not None:
+        request["reasoning"] = {"effort": reasoning_effort}
+    if temperature is not None:
+        request["temperature"] = temperature
+    response = client.responses.create(**request)
+
     # The new API returns the result in response.output_text
     answer = response.output_text.strip().lower()
     return answer == "true"
+
 
 def run(
     vcon_uuid,
@@ -74,6 +85,7 @@ def run(
     merged_opts = default_options.copy()
     merged_opts.update(opts)
     opts = merged_opts
+    temperature = temperature_to_send(opts, link_name, logger)
 
     vcon_redis = VconRedis()
     vCon = vcon_redis.get_vcon(vcon_uuid)
@@ -89,7 +101,9 @@ def run(
     try:
         client = get_openai_client(opts)
     except ValueError as e:
-        logger.warning("No LLM credentials (OPENAI_API_KEY, LiteLLM, or Azure): %s; skipping analysis for vCon: %s", e, vcon_uuid)
+        logger.warning(
+            "No LLM credentials (OPENAI_API_KEY, LiteLLM, or Azure): %s; skipping analysis for vCon: %s", e, vcon_uuid
+        )
         return vcon_uuid
     source_type = opts["source"]["analysis_type"]
     text_location = opts["source"]["text_location"]
@@ -128,18 +142,15 @@ def run(
                 transcript=source_text,
                 prompt=opts["prompt"],
                 model=opts["model"],
-                temperature=opts["temperature"],
-                client=client
+                client=client,
+                reasoning_effort=opts.get("reasoning_effort"),
+                temperature=temperature,
             )
 
             # Always use string 'true'/'false' for tag and body
             is_engaged_str = "true" if is_engaged else "false"
 
-            vendor_schema = {
-                "model": opts["model"],
-                "prompt": opts["prompt"],
-                "is_engaged": is_engaged_str
-            }
+            vendor_schema = {"model": opts["model"], "prompt": opts["prompt"], "is_engaged": is_engaged_str}
 
             vCon.add_analysis(
                 type=opts["analysis_type"],
@@ -163,12 +174,13 @@ def run(
 
         except Exception as e:
             import traceback
+
             logger.error(
-                "Failed to generate engagement analysis for vCon %s after multiple retries: %s\nException type: %s\nTraceback:\n%s",
+                "Failed to generate engagement analysis for vCon %s: %s\nException type: %s\nTraceback:\n%s",
                 vcon_uuid,
                 e,
                 type(e).__name__,
-                traceback.format_exc()
+                traceback.format_exc(),
             )
             increment_counter(
                 "conserver.link.openai.engagement_analysis_failures",
@@ -186,5 +198,3 @@ def run(
     logger.info(f"Finished detect_engagement - {module_name}:{link_name} plugin for: {vcon_uuid}")
 
     return vcon_uuid
-
-

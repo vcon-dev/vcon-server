@@ -7,9 +7,9 @@ The Analyze link is a powerful plugin that performs AI-powered analysis on vCon 
 ## Features
 
 - Flexible analysis types with customizable prompts
-- Support for OpenAI's GPT models (default: gpt-3.5-turbo-16k)
+- Default model `gpt-6.1-terra` with `reasoning_effort: medium`
 - Configurable sampling rate for processing
-- Automatic retry mechanism with exponential backoff
+- Retries rate limits, 5xx responses and connection errors with exponential backoff
 - Metrics tracking for analysis time and failures
 - Support for different source types and text locations
 
@@ -17,11 +17,12 @@ The Analyze link is a powerful plugin that performs AI-powered analysis on vCon 
 
 ```python
 default_options = {
-    "prompt": "Summarize this transcript in a few sentences.",
+    "prompt": "",
     "analysis_type": "summary",
-    "model": "gpt-3.5-turbo-16k",
+    "model": "gpt-6.1-terra",
     "sampling_rate": 1,
-    "temperature": 0,
+    "reasoning_effort": "medium",
+    "system_prompt": "You are a helpful assistant.",
     "source": {
         "analysis_type": "transcript",
         "text_location": "body.paragraphs.transcript",
@@ -31,11 +32,13 @@ default_options = {
 
 ### Options Description
 
-- `prompt`: The instruction given to the AI model for analysis
+- `prompt`: The instruction given to the AI model for analysis. The default is empty, so set it to the task, such as "Summarize this conversation in two sentences."
 - `analysis_type`: The type of analysis to be performed (e.g., "summary", "sentiment")
 - `model`: The OpenAI model to use for analysis
 - `sampling_rate`: Rate at which vCons should be processed (0-1)
-- `temperature`: Controls randomness in the model's output (0-1)
+- `reasoning_effort`: Sent as `reasoning_effort` on the call. Set `None` to leave it out for a model or proxy that rejects it, such as `gpt-4.1`
+- `temperature`: Not set by default. Sent only when `reasoning_effort` is `none` or `None`, because current reasoning models reject it otherwise. When `reasoning_effort` is set, the link leaves `temperature` out and logs a warning
+- `system_prompt`: The system message
 - `source`: Configuration for the input source
   - `analysis_type`: Type of source analysis to use
   - `text_location`: Path to the text content in the source analysis
@@ -53,8 +56,9 @@ The link processes vCons by:
 
 ## Error Handling
 
-- Implements retry logic with exponential backoff
-- Maximum of 6 retry attempts
+- Retries a rate limit (429), a 5xx response or a connection error with exponential backoff, up to 6 attempts in all
+- Raises any other error, such as 400, 401, 403, 404 or 422, on the first attempt
+- After the last attempt, raises the SDK's own error, such as `RateLimitError`
 - Logs failures and tracks metrics for analysis failures
 
 ## Metrics
