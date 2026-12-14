@@ -269,6 +269,49 @@ Vendors differ in how they find the audio and where they put the text:
 
 The vendor modules `links.deepgram_link`, `links.groq_whisper`, `links.hugging_face_whisper` and `links.openai_transcribe` are deprecated. The worker redirects them to `links.transcribe` and logs one warning per module. New chains should name `links.transcribe` with a `vendor`. See the [transcribe reference](../reference/links/transcribe.md).
 
+## Route calls with a decision model
+
+[`decide`](../reference/links/decide.md) answers typed questions about a call in one request and tags the answers that clear a threshold. It never stops the chain. To send only some calls down a costlier path, such as LLM analysis for sales calls, follow it with `tag_router`.
+
+```yaml
+links:
+  triage:
+    module: links.decide
+    options:
+      questions:
+        sales_intent:
+          type: noul
+          instructions: Is the caller trying to buy or lease a vehicle?
+          tag: {name: sales_intent, threshold: 0.5}
+  route_sales:
+    module: links.tag_router
+    options:
+      tag_routes:
+        sales_intent: sales_calls
+      forward_original: true
+
+chains:
+  intake:
+    links:
+      - transcribe
+      - triage
+      - route_sales
+    storages:
+      - archive
+    ingress_lists:
+      - calls
+
+  sales_analysis:
+    links:
+      - summarize
+    storages:
+      - archive
+    ingress_lists:
+      - sales_calls
+```
+
+`decide` adds `sales_intent:yes` only when the probability of yes reaches 0.5, and `tag_router` matches on the tag name, so only those calls reach `sales_calls`. With `forward_original: true` every call still finishes `intake` and reaches its storage. The `sales_analysis` chain works on the same Redis body. `decide` sends the transcript to a third party; see [what leaves the server](../reference/links/decide.md#check-what-leaves-the-server).
+
 ## Handle a failure
 
 | Failure | Result | Recovery |

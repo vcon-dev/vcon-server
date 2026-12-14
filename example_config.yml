@@ -74,6 +74,28 @@ links:
     options:
       webhook-urls:
       - notreal.com
+  # Typed questions to a hosted decision model, tags above a threshold.
+  # Sends transcript text to a third party. The key falls back to TYPESAFE_API_KEY.
+  call_triage:
+    module: links.decide
+    options:
+      model: jev-1.14.0
+      source:
+        analysis_type: transcript
+        text_location: body.transcript
+      questions:
+        sales_intent:
+          type: noul
+          instructions: Is the caller trying to buy or lease a vehicle?
+          tag: {name: sales_intent, threshold: 0.5}
+        department:
+          type: choice
+          instructions: Which department should handle this call?
+          criteria:
+            sales: Buying or leasing a vehicle
+            service: Repairs, maintenance or recalls
+            parts: Ordering parts
+          tag: {name: department, min_probability: 0.7}
   # Example of a link from a package installed in the image
   custom_package_link:
     module: custom_link_module
