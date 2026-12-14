@@ -25,7 +25,7 @@ def run(
 | `tracer_name` | The name of this entry in `config.yml` |
 | `links` | The chain's link names |
 | `link_index` | `-1` before the first link. After that, the index in `links` of the link that just finished |
-| `opts` | The entry's `options`. `None` when the entry has no `options` key |
+| `opts` | The entry's `options`. The module's `default_options` when the entry has no `options` key or a bare `options:` key, or an empty dict if the module defines none |
 
 The two ids differ only when a link swaps the vCon for another.
 
@@ -91,13 +91,13 @@ tracers:
       log_file: /var/log/vcon/trace.log
 ```
 
-Always write `options`, even as `options: {}`. The error handler in `conserver/main.py` reads it, so a failing tracer with no options raises a second error that stops the chain.
+With no `options` key, or a bare `options:` key, the tracer gets its module's `default_options`. An `options` mapping replaces them, and the server does not merge the two.
 
 A tracer from outside the repo loads as a link does, from a module that is already installed. See [Dynamic modules](dynamic-modules.md).
 
 ## Handle a tracer failure
 
-The server catches an exception from a tracer and logs it, and the chain continues. If the tracer's options set `dlq_vcon_on_error: true`, the exception stops the chain and the vCon moves to the dead letter queue. A failing tracer with no `options` key also stops the chain and sends the vCon to the DLQ, so always set `options`, even as `options: {}`.
+The server catches an exception from a tracer and logs it, and the chain continues. If the tracer's options set `dlq_vcon_on_error: true`, the exception stops the chain and the vCon moves to the dead letter queue.
 
 So raise when something goes wrong and let the operator choose with that option. A tracer needs no `try` block of its own for this.
 

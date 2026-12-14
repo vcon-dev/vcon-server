@@ -17,6 +17,7 @@ default_options = {"seconds": 60 * 60 * 24}
 
 def run(vcon_uuid, link_name, opts=default_options):
     logger.debug("Starting expire_vcon::run")
+    opts = {**default_options, **opts}
     VconQueue().set_vcon_ttl(vcon_uuid, opts["seconds"])
     logger.info(f"expire_vcon plugin: set expire for {vcon_uuid}")
     return vcon_uuid

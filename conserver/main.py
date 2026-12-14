@@ -239,7 +239,14 @@ def _resolve_link_module_and_options(
     vendor-specific transcription modules are remapped onto
     ``links.transcribe`` with the appropriate ``vendor`` injected. All
     other modules pass through unchanged.
+
+    ``effective_options`` is always a dict. A link entry with no
+    ``options`` key, or with the key and no value (YAML null), gets an
+    empty one, so a link that merges its defaults with ``dict.update``
+    or reads them with ``opts.get`` never sees ``None``.
     """
+    if options is None:
+        options = {}
     vendor = LEGACY_LINK_MODULE_ALIASES.get(module_name)
     if vendor is None:
         return module_name, options
@@ -251,7 +258,7 @@ def _resolve_link_module_and_options(
             vendor,
         )
         _warned_legacy_modules.add(module_name)
-    legacy_opts = options or {}
+    legacy_opts = options
     # If caller already shaped the options for the new dispatcher
     # (vendor + vendor_options), respect that. Otherwise treat the
     # entire legacy options block as vendor_options.
@@ -601,6 +608,10 @@ class VconChainRequest:
                     logger.debug("Processing tracer %s for vCon: %s", tracer_name, self.vcon_id)
                     tracer_module_name = tracer["module"]
                     tracer_module = load_module("tracers", tracer_name, tracer_module_name, tracer.get("pip_name"))
+                    # A tracer entry with no options, or with the key and no value (YAML null),
+                    # gets the tracer module's default_options, as a storage entry does.
+                    if tracer_options is None:
+                        tracer_options = getattr(tracer_module, "default_options", None) or {}
                     tracer_module.run(in_vcon_uuid, out_vcon_uuid, tracer_name, links, link_index, tracer_options)
                     tracer_processing_time = round(time.time() - tracer_started, 3)
                     logger.debug(
@@ -624,7 +635,8 @@ class VconChainRequest:
                         str(e),
                         exc_info=True
                     )
-                    if "dlq_vcon_on_error" in tracer_options and tracer_options["dlq_vcon_on_error"]:
+                    # tracer_options is still None when the module failed to load
+                    if tracer_options and tracer_options.get("dlq_vcon_on_error"):
                         raise
 
     def _process_link(self, links: list[str], link_index: int) -> bool:
@@ -675,7 +687,7 @@ class VconChainRequest:
             except Exception:
                 pass
 
-            link_hook_config = (options or {}).get("after_link", {})
+            link_hook_config = options.get("after_link", {})
             try:
                 if link_index == 0:
                     self._process_tracers(self.vcon_id, self.vcon_id, links, -1)

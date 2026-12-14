@@ -8,7 +8,7 @@ The [API reference](../reference/api.md#work-with-dead-letter-queues) gives the 
 
 ## Follow a failed vCon
 
-A vCon reaches the ingress DLQ on any exception before wrap-up finishes its egress pushes. That covers a link that raises or cannot be imported, an unknown link name, a chain with no `links` key, the `before_processing` or `after_link` hook raising, a tracer with `dlq_vcon_on_error`, a failing tracer with no `options` key, and a failed egress enqueue. The worker then:
+A vCon reaches the ingress DLQ on any exception before wrap-up finishes its egress pushes. That covers a link that raises or cannot be imported, an unknown link name, a chain with no `links` key, the `before_processing` or `after_link` hook raising, a tracer with `dlq_vcon_on_error`, and a failed egress enqueue. The worker then:
 
 1. Logs the error with its traceback.
 2. Pushes the id onto the DLQ for the ingress list it came from.

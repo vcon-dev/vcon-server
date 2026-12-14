@@ -151,7 +151,6 @@ For a manual install, prefix it with `uv run` and set `PYTHONPATH` as in [Instal
 - Keep `.env` and `config.yml` out of version control, because both hold secrets.
 - Use a separate file for each environment.
 - Name chains for what they do.
-- Set `options` on every link, even as `options: {}`.
 - Use [ingress keys](authentication.md#scope-a-key-to-an-ingress-list) for outside systems.
 - Size workers with the [workers guide](workers.md).
 

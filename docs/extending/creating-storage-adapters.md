@@ -25,7 +25,7 @@ def delete(vcon_uuid: str, opts: dict = default_options) -> bool:
 | `get` | `VconRedis` and the API, when Redis misses | The server treats the vCon as absent here |
 | `delete` | `DELETE /vcon/{vcon_uuid}` | The server skips this backend |
 
-`default_options` is required even if you always set `options`, because the server reads the attribute either way.
+The server passes `default_options` when the entry has no `options` key or a bare `options:` key. An adapter without `default_options` gets an empty dict in that case.
 
 The server passes the id, so `save` loads the vCon itself with `VconRedis`. Adapters can run in the API image as well as the conserver image, so keep imports to `common/`.
 
