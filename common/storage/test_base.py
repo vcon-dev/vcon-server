@@ -56,3 +56,34 @@ def test_storage_reuses_cached_imported_module():
 
     assert first.module is second.module is module
     mock_import.assert_called_once_with("storage.file")
+
+
+def _storage(entry, module):
+    """A Storage built from one config entry, importing ``module`` for it."""
+    with (
+        patch("storage.base.get_config", return_value={"storages": {"under_test": entry}}),
+        patch("storage.base.importlib.import_module", return_value=module),
+        patch.object(base_module, "_imported_modules", {}),
+    ):
+        return Storage("under_test")
+
+
+def test_storage_with_null_options_uses_default_options():
+    """``options:`` with no value is YAML null. It means the same as leaving the key out."""
+    module = SimpleNamespace(default_options={"path": "/tmp"}, save=Mock())
+
+    storage = _storage({"module": "storage.file", "options": None}, module)
+    storage.save("uuid-4")
+
+    assert storage.options == {"path": "/tmp"}
+    module.save.assert_called_once_with("uuid-4", {"path": "/tmp"})
+
+
+def test_storage_module_without_default_options():
+    module = SimpleNamespace(save=Mock())
+
+    with_options = _storage({"module": "custom_storage", "options": {"url": "http://store"}}, module)
+    without_options = _storage({"module": "custom_storage"}, module)
+
+    assert with_options.options == {"url": "http://store"}
+    assert without_options.options == {}

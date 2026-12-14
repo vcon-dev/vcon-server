@@ -58,7 +58,13 @@ class Storage:
                 self.module_name
             )
         self.module = _imported_modules[self.module_name]
-        self.options = storage.get("options", self.module.default_options)
+        # A storage entry with no options, or with the key and no value (YAML null),
+        # gets the module's default_options. Storage modules read their options
+        # as given and do not merge in their own defaults.
+        options = storage.get("options")
+        if options is None:
+            options = getattr(self.module, "default_options", None) or {}
+        self.options = options
 
     @log_metrics
     def save(self, vcon_id) -> None:

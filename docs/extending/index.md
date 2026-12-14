@@ -21,7 +21,7 @@ You extend the server by writing Python modules and naming them in `config.yml`.
 
 **Go through the helpers.** Read and write vCons with `lib.vcon_redis.VconRedis`, and queues with `lib.queue.VconQueue`. Do not import the Redis client.
 
-**Read options defensively.** A link or tracer with no `options` key receives `None`, not its `default_options`. An `options` block replaces `default_options` and does not merge with it. Merge them yourself:
+**Merge your defaults.** A link with no `options` key, or a bare `options:` key, receives an empty dict, not its `default_options`. A tracer in that case gets its module's `default_options`. An `options` block replaces `default_options` and does not merge with it. Merge them yourself:
 
 ```python
 options = {**default_options, **(opts or {})}

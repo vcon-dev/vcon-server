@@ -99,7 +99,7 @@ links:
         - processed
 ```
 
-Always write `options`, even as `options: {}`. Without the key the link receives `None`, not its `default_options`, and most bundled links then raise an error. A bare `options:` key also loads as `None`. A missing block does not break `delay`, `hugging_llm_link` or the four deprecated transcription modules. `transcribe` then falls to `whisper_builtin` and raises, and `wtf_transcribe` halts the chain because it has no `vfun-server-url`.
+You can leave `options` out when a link's defaults fit. A link with no `options` key, or with a bare `options:` key, which YAML loads as null, receives an empty mapping and runs on its `default_options`. A link that needs a setting with no default still fails without it: `transcribe` falls to `whisper_builtin` and raises, and `wtf_transcribe` halts the chain because it has no `vfun-server-url`.
 
 `options.after_link` goes to the after-link hook, which does nothing unless a build replaces it. See [creating links](../extending/creating-links.md).
 
@@ -150,7 +150,7 @@ storages:
       database: vcon_server
 ```
 
-With no `options` key, the adapter gets its `default_options`. With the key, it gets exactly that mapping, and the server does not merge in the defaults. Check the adapter's reference page for the options it requires.
+With no `options` key, or a bare `options:` key, the adapter gets its `default_options`. With a mapping, it gets exactly that mapping, and the server does not merge in the defaults. Check the adapter's reference page for the options it requires.
 
 Storage modules load with a plain import, like every other module, so the package must already be installed. The API process loads the same adapters to read vCons, so install the package in both the conserver and API images.
 
@@ -175,7 +175,7 @@ tracers:
       dlq_vcon_on_error: true
 ```
 
-Keep the `options` key. Without it the tracer receives `None`, and the error handling in `conserver/main.py` raises a second error when the tracer fails.
+With no `options` key, or a bare `options:` key, the tracer gets its module's `default_options`, as a storage adapter does. With a mapping, it gets exactly that mapping.
 
 A tracer error is logged and processing continues, unless `dlq_vcon_on_error` is true. Then the vCon moves to the dead letter queue. A chain with no links runs no tracers. See [creating tracers](../extending/creating-tracers.md).
 

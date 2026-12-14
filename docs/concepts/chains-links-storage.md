@@ -63,7 +63,7 @@ A link is a Python module with a `run` function. The worker calls `run(vcon_uuid
 
 A filter link therefore keeps a vCon out of storage as well as out of later links. The vCon stays in Redis until it expires. Put storage in an earlier chain if you need to keep what a filter removes.
 
-The worker passes the `options` value from the config as it stands. A link with no `options` key receives `None`, not its `default_options`, so [write `options: {}`](../configuration/yaml-configuration.md#add-processing-links) even when you set nothing. A bare `options:` key also loads as `None`.
+The worker passes the `options` value from the config to the link. A link with no `options` key, or a bare `options:` key, which YAML loads as null, receives an empty mapping and [runs on its `default_options`](../configuration/yaml-configuration.md#add-processing-links).
 
 Bundled links live in `conserver/links/` and load as `links.<name>`. They read and write the vCon through `lib.vcon_redis.VconRedis` and do queue work through `lib.queue.VconQueue`. Under the image `PYTHONPATH`, `import vcon` gives the `Vcon` class in `common/vcon.py`.
 
@@ -121,7 +121,7 @@ Naming several egress lists sends the same UUID to each. The vCon body is still 
 
 Tracers and hooks run around links without being part of a chain.
 
-Tracers are defined under the top-level `tracers` key and apply to every chain. Each one runs once before the first link and again after every link that returns. A tracer error is logged and the chain carries on, unless the tracer's `dlq_vcon_on_error` option is true. A failing tracer with no `options` key also stops the chain and sends the vCon to the DLQ, so always set `options`, even as `options: {}`. See [Creating Tracers](../extending/creating-tracers.md) and the [JLINC tracer](../reference/tracers/jlinc.md).
+Tracers are defined under the top-level `tracers` key and apply to every chain. Each one runs once before the first link and again after every link that returns. A tracer error is logged and the chain carries on, unless the tracer's `dlq_vcon_on_error` option is true. See [Creating Tracers](../extending/creating-tracers.md) and the [JLINC tracer](../reference/tracers/jlinc.md).
 
 Hooks are plain functions in `conserver/hook.py`, `conserver/after_link_hook.py` and `api/vcon_hook.py`. All of them do nothing by default.
 

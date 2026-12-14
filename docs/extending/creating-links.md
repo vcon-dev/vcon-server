@@ -15,7 +15,7 @@ def run(vcon_uuid: str, link_name: str, opts: dict = default_options) -> str | N
 |---|---|
 | `vcon_uuid` | The id of the vCon. Load the vCon yourself |
 | `link_name` | The name of this entry in `config.yml` |
-| `opts` | The entry's `options`. `None` when the entry has no `options` key, because the server always passes this argument |
+| `opts` | The entry's `options`. An empty dict when the entry has no `options` key or a bare `options:` key. The server always passes this argument, so the `default_options` default in the signature never applies: merge the defaults yourself |
 
 The sequence below shows one vCon passing through a link.
 
@@ -37,7 +37,7 @@ Other points to plan for:
 - A vCon can be missing, because `get_vcon` returns `None` once it has expired from Redis and no storage holds it. Return `None` in that case.
 - `after_link` receives `status="success"` for a halt as well. Only the `conserver.link.count` metric separates them, with its `outcome` attribute.
 - An unknown link name or a failed import raises before the `after_link` hook is set up, and the vCon reaches the dead letter queue.
-- A tracer error stops the chain only when that tracer sets `dlq_vcon_on_error`. A failing tracer with no `options` key also stops the chain and sends the vCon to the DLQ, so always set `options`, even as `options: {}`.
+- A tracer error stops the chain only when that tracer sets `dlq_vcon_on_error`.
 
 ## Lay out the module
 

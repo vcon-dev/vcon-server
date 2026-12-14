@@ -15,10 +15,10 @@ def test_unknown_module_passthrough():
     assert opts == {"x": 1}
 
 
-def test_none_options_passthrough_for_unknown_module():
+def test_none_options_become_an_empty_dict_for_unknown_module():
     mod, opts = _resolve_link_module_and_options("links.summary", None)
     assert mod == "links.summary"
-    assert opts is None
+    assert opts == {}
 
 
 def test_openai_transcribe_rewrites_to_dispatcher():

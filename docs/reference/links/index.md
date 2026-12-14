@@ -57,7 +57,7 @@ chains:
     enabled: 1
 ```
 
-Set `options` on every link, even if it is only `options: {}`. `conserver/main.py` passes the value of `options` straight to `run`, so a link with no `options` key receives `None` in place of its `default_options`, and most modules then raise. A missing block does not break `delay`, `hugging_llm_link` or the four deprecated transcription modules. `transcribe` then falls to `whisper_builtin` and raises, and `wtf_transcribe` halts the chain because it has no `vfun-server-url`.
+`conserver/main.py` passes the value of `options` to `run`. A link with no `options` key, or with a bare `options:` key, receives an empty mapping and runs on its `default_options`. A link that needs a setting with no default still fails without it: `transcribe` falls to `whisper_builtin` and raises, and `wtf_transcribe` halts the chain because it has no `vfun-server-url`.
 
 The config loader reads YAML with `yaml.safe_load` and does not expand `${VAR}`. A value such as `${OPENAI_API_KEY}` reaches the link as that literal text. See [YAML configuration](../../configuration/yaml-configuration.md) for the rest of the file.
 
