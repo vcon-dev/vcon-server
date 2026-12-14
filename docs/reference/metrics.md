@@ -7,7 +7,7 @@
 
 All metrics go through the helpers in `common/lib/metrics.py`. They publish only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and always through the OTLP gRPC exporter. `OTEL_METRIC_EXPORT_INTERVAL` sets the export interval. Metrics from OpenTelemetry auto-instrumentation are not listed.
 
-The code emits 62 metric names.
+The code emits 63 metric names.
 
 | Metric | Type | Emitted in | Description |
 |---|---|---|---|
@@ -57,9 +57,10 @@ The code emits 62 metric names.
 | `conserver.link.slack.fallback_channel_used` | counter | `conserver/links/post_analysis_to_slack/__init__.py` | Posts that failed on the target channel. The link then sends a notice to `default_channel_name` and raises. |
 | `conserver.link.slack.post_failures` | counter | `conserver/links/post_analysis_to_slack/__init__.py` | Failed Slack posts. |
 | `conserver.link.tag_router.routed_count` | counter | `conserver/links/tag_router/__init__.py` | vCons routed to at least one list. |
-| `conserver.link.tag_router.routes_matched` | counter | `conserver/links/tag_router/__init__.py` | Tag matches, one per target list. The `route` attribute names the list. |
+| `conserver.link.tag_router.routes_matched` | counter | `conserver/links/tag_router/__init__.py` | Pushes to a target list, at most one per list per vCon. The `route` attribute names the list. |
+| `conserver.link.webhook.http_errors` | counter | `conserver/links/webhook/__init__.py` | Webhook link posts answered with a non-2xx status, counted whether or not `fail_on_http_error` is set. |
 | `conserver.link.webhook.no_urls_configured` | counter | `conserver/links/webhook/__init__.py` | Webhook link runs with no URLs configured. |
-| `conserver.link.webhook.post_failures` | counter | `conserver/links/webhook/__init__.py` | Webhook link posts that raised an exception. |
+| `conserver.link.webhook.post_failures` | counter | `conserver/links/webhook/__init__.py` | Webhook link posts that raised before a reply arrived, such as a connection error or a timeout. |
 | `conserver.main_loop.count_vcons_processed` | counter | `conserver/main.py` | vCons that left a chain without an exception, including those a link halted. Attribute is `chain.name`. |
 | `conserver.main_loop.count_vcons_received` | counter | `conserver/main.py` | vCons popped from an ingress list. Attribute is `ingress_list`. |
 | `conserver.main_loop.vcon_processing_time` | histogram | `conserver/main.py` | Chain processing time in seconds, per vCon that left a chain without an exception, including those a link halted. Attribute is `chain.name`. |

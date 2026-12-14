@@ -8,16 +8,20 @@ Module: `links.tag_router`
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `tag_routes` | dict | `{}` | Tag name to target Redis list |
+| `tag_routes` | dict | `{}` | Tag name, or full `name:value` tag, to target Redis list |
 | `forward_original` | bool | `true` | Continues the current chain after routing |
 
 ## Follow the processing steps
 
 1. Load the vCon. If `tag_routes` is empty, log a warning and pass the vCon on.
-2. Collect tag names from every attachment with `purpose` or legacy `type` of `tags`. In a list body, the name is the part before the first colon. A string with no colon is ignored. In a dict body, the keys are the names.
-3. For each tag name with a route, push the uuid to the target list.
+2. Collect tags from every attachment with `purpose` or legacy `type` of `tags`. In a list body, each `name:value` string splits on its first colon, so a value may contain colons. A string with no colon is ignored. In a dict body, the keys are the names and the values, as strings, are the values.
+3. Match each tag against `tag_routes` and push the uuid to each matched target list once.
 
-Routing matches on the tag name only. A vCon with `department:sales` and `department:support` pushes twice to the `department` route.
+A route key without a colon matches on the tag name, whatever the value. `escalate` matches `escalate:yes` and `escalate:no`. A key with a colon matches the full tag, name and value. `escalate:yes` matches only `escalate:yes`. Both kinds can sit in one `tag_routes` map.
+
+Each target list receives the uuid at most once per vCon. A vCon with `department:sales` and `department:support` pushes once to the `department` route. A name key and a `name:value` key that point at the same list also push once. Before value routing, the link pushed once per matching tag.
+
+In YAML, quote a key that holds a colon, such as `"escalate:yes"`.
 
 The target list receives the uuid only, through `VconQueue` in `lib.queue`. To process the vCon there, make the list an `ingress_lists` entry of a chain.
 
@@ -46,6 +50,7 @@ links:
       tag_routes:
         urgent: urgent_vcons
         department: department_vcons
+        "escalate:yes": escalated_vcons
       forward_original: false
 ```
 

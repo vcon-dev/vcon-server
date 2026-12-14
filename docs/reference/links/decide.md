@@ -119,7 +119,7 @@ One analysis entry per request.
 | `tags_applied` | Tags added, as `name:value` |
 | `usage` | The API's `usage`, such as `input_tokens` |
 
-Tags are stored as for [tag](tag.md#inspect-the-vcon-changes). `tag_router` routes on the tag name only, so a choice tag such as `department:service` routes on `department` whatever the chosen option.
+Tags are stored as for [tag](tag.md#inspect-the-vcon-changes). In [`tag_router`](tag-router.md), a `tag_routes` key without a colon, such as `department`, routes a choice tag whatever the chosen option. A key with a colon, such as `department:service`, routes only that option.
 
 ## Copy a configuration example
 
