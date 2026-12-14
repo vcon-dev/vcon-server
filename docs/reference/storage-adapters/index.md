@@ -118,7 +118,7 @@ Each write is timed and counted in `conserver.storage.count` and `conserver.stor
 
 ## Handle a failed write
 
-An exception from `save`, or from loading the module, is caught per backend in `_process_storage`. It does not stop the other backends and does not send the vCon to the ingress DLQ. The server pushes the vCon id to `DLQ:storage:<name>`, where `<name>` is the key under `storages:`, and records `outcome: error`.
+An exception from `save`, or from loading the module, is caught per backend in `_process_storage`. It does not stop the other backends and does not send the vCon to the ingress DLQ. The server pushes the vCon id to `DLQ:storage:<name>`, where `<name>` is the key under `storages:`, and records `outcome: error`. A backend skipped for an [encrypted vCon](#store-encrypted-vcons) is not a failed write.
 
 The push runs as one Redis script. It extends the vCon's TTL to `VCON_DLQ_EXPIRY` when the current TTL is shorter, and leaves a longer TTL or a persistent key alone. If the vCon body is already gone from Redis, nothing is pushed and the server logs that manual recovery is required.
 
@@ -152,6 +152,20 @@ Replay behaves as follows:
 | `spaceandtime` | Any error. The adapter logs and returns |
 | `utopia` | `require_analysis_grant` is on and no basis grants `analysis` |
 | `webhook` | `webhook-urls` is empty |
+
+## Store encrypted vCons
+
+An [encrypted vCon](../../concepts/encrypted-vcons.md) has no readable `parties`, `dialog`, `analysis` or `created_at`, and no adapter may change it. The worker writes it only through adapters whose module sets `ACCEPTS_ENCRYPTED_VCON = True`.
+
+| Adapter | What it writes for an encrypted vCon |
+|---|---|
+| `file` | The JSON, in the base path. There is no `created_at` for a dated folder |
+| `postgres` | The JSON in `vcon_json`. `vcon` is `encrypted`, `subject` is null and `created_at` is the time of the write. `EGRESS_FORMAT_VERSION` does not apply |
+| `redis_storage` | The JSON |
+| `s3` | The JSON, under the day of the write. `EGRESS_FORMAT_VERSION` does not apply |
+| `webhook` | The JSON, with no `vcon` member added |
+
+Every other adapter is skipped for an encrypted vCon, and so is a module of your own until it sets the flag. A skip writes one INFO line, records `outcome: skipped` and puts nothing on the storage DLQ. `sftp` does not set the flag because its `save` fails for every vCon.
 
 ## Read a vCon back from storage
 

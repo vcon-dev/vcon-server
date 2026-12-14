@@ -12,6 +12,7 @@ The states combine where the id sits and where the body sits. Wrapping up pushes
 |---|---|---|---|
 | `POST /vcon` | Yes | `VCON_REDIS_EXPIRY` | Each list in `ingress_lists`, or none |
 | `POST /vcon/external-ingress` | Yes | `VCON_REDIS_EXPIRY` | The one `ingress_list` the API key allows |
+| `POST /vcon/encrypted`, `POST /vcon/external-ingress/encrypted` | Yes, as sent. See [encrypted vCons](encrypted-vcons.md) | `VCON_REDIS_EXPIRY` | As for the two routes above |
 | `POST /vcon/ingress` | Only when recached from storage | Unchanged, or `VCON_REDIS_EXPIRY` if recached | The named `ingress_list` |
 | Follower pull | Yes | None on a new key, an existing TTL stays | `follower_ingress_list` |
 
@@ -41,7 +42,7 @@ Redis expiry decides how long the body stays in the cache. Nothing removes the k
 
 | Event | Effect on the TTL of `vcon:<uuid>` |
 |---|---|
-| `POST /vcon`, `POST /vcon/external-ingress` | Set to `VCON_REDIS_EXPIRY` |
+| `POST /vcon`, `POST /vcon/external-ingress` and their `/encrypted` routes | Set to `VCON_REDIS_EXPIRY` |
 | Follower write | Kept. A new key gets no TTL |
 | A link stores the vCon | Kept |
 | [`expire_vcon`](../reference/links/expire-vcon.md) link | Set to its `seconds` option |

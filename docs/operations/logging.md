@@ -94,6 +94,8 @@ These lines mark the events you will look for most.
 | `Moving to storage DLQ` | A write to one backend failed |
 | `manual recovery required` | A failed write could not reach the storage DLQ |
 | `Deprecated link module` | A chain uses a legacy transcribe module |
+| `lawful basis was NOT checked` | The API stored an [encrypted vCon](../concepts/encrypted-vcons.md), which it cannot read |
+| `it is encrypted` | The worker skipped the links, or one storage backend, for an encrypted vCon |
 
 ```bash
 # Find one vCon

@@ -60,7 +60,7 @@ The code emits 58 metric names.
 | `conserver.main_loop.count_vcons_received` | counter | `conserver/main.py` | vCons popped from an ingress list. Attribute is `ingress_list`. |
 | `conserver.main_loop.vcon_processing_time` | histogram | `conserver/main.py` | Chain processing time in seconds, per vCon that left a chain without an exception, including those a link halted. Attribute is `chain.name`. |
 | `conserver.redis.memory_used_bytes` | observable gauge | `common/lib/queue_metrics.py` | Redis `used_memory` from `INFO memory`, in bytes. |
-| `conserver.storage.count` | counter | `conserver/main.py` | Storage writes. Attributes are `backend` and `outcome`, which is `success` or `error`. |
+| `conserver.storage.count` | counter | `conserver/main.py` | Storage writes. Attributes are `backend` and `outcome`, which is `success`, `error` or `skipped`. `skipped` counts an encrypted vCon that the backend does not accept. |
 | `conserver.storage.duration_ms` | histogram | `conserver/main.py` | Storage write time in milliseconds. Attributes are `backend` and `outcome`. |
 | `conserver.storage.milvus.embedding_failures` | counter | `common/storage/milvus/__init__.py` | Failed embedding calls in the `milvus` adapter. |
 | `conserver.storage.milvus.embedding_time` | histogram | `common/storage/milvus/__init__.py` | Embedding call time in seconds in the `milvus` adapter. |

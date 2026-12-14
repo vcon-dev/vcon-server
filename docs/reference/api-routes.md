@@ -13,7 +13,7 @@ The Auth column uses three values:
 - `ingress API key` routes call `validate_ingress_api_key`, which checks the same header against the `ingress_auth` section of the configuration for the named ingress list. With no match the API returns 403, including when `ingress_auth` is empty.
 - `none` routes have no check.
 
-`api/api.py` defines 20 routes.
+`api/api.py` defines 22 routes.
 
 | Method | Path | Auth | Success status | Tag | Summary | Notes |
 |---|---|---|---|---|---|---|
@@ -30,7 +30,9 @@ The Auth column uses three values:
 | POST | `/vcon` | API key | 201 | vcon | Create a new vCon |  |
 | GET | `/vcon/count` | API key | 200 | chain | Count vCons in chain | Unreachable. `GET /vcon/{vcon_uuid}` captures the path and returns 422. |
 | GET | `/vcon/egress` | API key | 204 | chain | Removes vCon UUIDs from a chain output | Declared 204. The handler returns a JSON array with 200. |
+| POST | `/vcon/encrypted` | API key | 201 | vcon | Store an encrypted vCon |  |
 | POST | `/vcon/external-ingress` | ingress API key | 204 | external | Submit external vCon from 3rd party systems |  |
+| POST | `/vcon/external-ingress/encrypted` | ingress API key | 204 | external | Submit external encrypted vCon from 3rd party systems |  |
 | POST | `/vcon/ingress` | API key | 204 | chain | Add vCons to a chain |  |
 | DELETE | `/vcon/{vcon_uuid}` | API key | 204 | vcon | Delete a vCon |  |
 | GET | `/vcon/{vcon_uuid}` | API key | 200 | vcon | Gets a vCon by UUID |  |

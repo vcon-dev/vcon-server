@@ -20,7 +20,7 @@ Each route follows one rule. See [Authentication](../configuration/authenticatio
 | Rule | Routes | Check |
 |---|---|---|
 | API key | All routes not listed below | The header named by `CONSERVER_HEADER_NAME`, default `x-conserver-api-token`, must hold a key from `CONSERVER_API_TOKEN` or `CONSERVER_API_TOKEN_FILE` |
-| Ingress API key | `POST /vcon/external-ingress` | The same header must hold a key listed for that ingress list under `ingress_auth` in the configuration |
+| Ingress API key | `POST /vcon/external-ingress`, `POST /vcon/external-ingress/encrypted` | The same header must hold a key listed for that ingress list under `ingress_auth` in the configuration |
 | None | `GET /version`, `GET /health`, `GET /stats/queue`, and the [generated API pages](#read-the-generated-api-pages) | No check |
 
 ```bash
@@ -263,7 +263,7 @@ The response is the stored vCon, with the model's defaults filled in.
 |---|---|
 | `201` | Stored |
 | `403` | Bad API key |
-| `422` | Body failed [validation](#meet-the-vcon-body-rules) |
+| `422` | Body failed [validation](#meet-the-vcon-body-rules). An encrypted vCon fails here with a message that points to [`POST /vcon/encrypted`](#store-an-encrypted-vcon) |
 | `500` | `Failed to store vCon` |
 
 Behaviour to plan around:
@@ -293,6 +293,44 @@ Behaviour to plan around:
 The model also fills absent keys with `null` on each party and dialog entry it validates: `tel` on parties, and `duration`, `start`, `parties`, `url`, `mimetype` and `alg` on dialog entries.
 
 The API stores `attachments` entries as sent. That includes a `lawful_basis` attachment, which it carries and does not create, validate or act on. See [Lawful basis](../concepts/lawful-basis.md).
+
+### Store an encrypted vCon
+
+```http
+POST /vcon/encrypted
+```
+
+Stores an encrypted vCon exactly as sent, adds it to the sorted set under the time it was received and optionally queues it. The body is a General JWE JSON Serialization, as in draft-ietf-vcon-vcon-core-05 section 6.3. [Encrypted vCons](../concepts/encrypted-vcons.md) gives the body rules and what the server leaves alone.
+
+!!! warning "The lawful basis is not checked"
+    The server cannot read the attachments of an encrypted vCon, so it stores one without checking its lawful basis. The sender is responsible for it, and whoever decrypts the vCon runs the normal check. The ingest log line says `lawful basis was NOT checked`.
+
+| Query parameter | Type | Required | Description |
+|---|---|---|---|
+| `ingress_lists` | string, repeatable | No | As for [`POST /vcon`](#create-a-vcon) |
+
+```bash
+curl -X POST "$API/vcon/encrypted?ingress_lists=test_list" \
+  -H "Content-Type: application/json" \
+  -H "x-conserver-api-token: $TOKEN" \
+  --data-binary @encrypted.vcon
+```
+
+The response body is the request body, byte for byte. `GET /vcon/{vcon_uuid}` returns the same bytes while the vCon is in Redis.
+
+| Status | Meaning |
+|---|---|
+| `201` | Stored |
+| `403` | Bad API key |
+| `422` | Not an encrypted vCon, or one that breaks a body rule. Each `detail` entry has `type: encrypted_vcon` and a `msg` that gives the reason |
+| `500` | `Failed to store vCon` |
+
+Behaviour to plan around:
+
+- `unprotected.uuid` is required, with or without hyphens. The vCon is stored under the lower-case hyphenated form, so the same UUID in another spelling overwrites it.
+- The vCon is not indexed for search.
+- In a chain, links are skipped and only some storage adapters write it. See [storage adapters](storage-adapters/index.md#store-encrypted-vcons).
+- The Redis expiry and the create hook work as for [`POST /vcon`](#create-a-vcon).
 
 ### Delete a vCon
 
@@ -492,6 +530,23 @@ The [body rules](#meet-the-vcon-body-rules) and the Redis expiry from [Create a 
 | `422` | | `ingress_list` missing or body invalid |
 | `500` | `Failed to store vCon` | Redis or queue failure |
 | `500` | `Internal Server Error` | The configuration file cannot be read. The body is plain text |
+
+### Submit an encrypted vCon from an external system
+
+```http
+POST /vcon/external-ingress/encrypted
+```
+
+The encrypted counterpart of [`POST /vcon/external-ingress`](#submit-a-vcon-from-an-external-system), with the same `ingress_list` parameter and the same ingress key check. The body rules, the storage and the lawful basis warning are those of [`POST /vcon/encrypted`](#store-an-encrypted-vcon). The vCon is always queued.
+
+Unlike the unsigned route, this route checks the key before it reads the body. A bad key returns `403` whatever the body holds.
+
+| Status | Detail | Meaning |
+|---|---|---|
+| `204` | | Stored and queued. No body |
+| `403` | As for the unsigned route | Key missing, not listed for the ingress list, or `ingress_auth` not usable |
+| `422` | | `ingress_list` missing, or the body is not an acceptable encrypted vCon |
+| `500` | `Failed to store vCon` | Redis or queue failure |
 
 ## Work with dead letter queues
 
