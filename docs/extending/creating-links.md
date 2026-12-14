@@ -370,7 +370,7 @@ For a test against real Redis, mark it with `@pytest.mark.integration` so that `
 
 ## Follow these practices
 
-- Handle `opts` being `None`, and merge it over `default_options`.
+- Merge `opts` over `default_options`. The server always passes `opts`, so the default in the signature never applies.
 - Check for a missing vCon before you use it.
 - Keep each link to one job, so that chains stay easy to rearrange.
 - Make `run` safe to repeat. A DLQ replay runs the whole chain again, so your link can see a vCon it already processed.
