@@ -421,3 +421,16 @@ def test_yaml_boolean_tag_value_becomes_a_word():
 
     qs = yaml.safe_load("q: {type: noul, instructions: x, tag: {name: n, value: yes}}")
     assert validate_questions(qs)[1]["q"]["value"] == "yes"
+
+
+def test_error_body_that_is_not_an_object_is_still_logged(session, caplog):
+    session.post.return_value = response(400, ["unexpected"])
+    with caplog.at_level(logging.ERROR), pytest.raises(DecideAPIError):
+        call_decision_api("u", "k", {}, timeout=1, max_attempts=3, max_retry_wait=10)
+    assert "unexpected" in " ".join(r.getMessage() for r in caplog.records)
+
+
+def test_success_body_that_is_not_an_object_raises(session):
+    session.post.return_value = response(200, ["not", "an", "object"])
+    with pytest.raises(DecideAPIError, match="not an object"):
+        call_decision_api("u", "k", {}, timeout=1, max_attempts=3, max_retry_wait=10)

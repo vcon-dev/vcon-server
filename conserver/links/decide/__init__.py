@@ -256,9 +256,10 @@ def _retry_after(resp):
 
 def _log_client_error(resp, link_name):
     try:
-        detail = resp.json().get("detail")
+        payload = resp.json()
     except ValueError:
-        detail = resp.text[:500]
+        payload = resp.text[:500]
+    detail = payload.get("detail") if isinstance(payload, dict) else payload
     if resp.status_code == 422 and isinstance(detail, list):
         for item in detail:
             if isinstance(item, dict):
@@ -292,9 +293,12 @@ def call_decision_api(url, api_key, body, *, timeout, max_attempts, max_retry_wa
         else:
             if resp.status_code == 200:
                 try:
-                    return resp.json()
+                    payload = resp.json()
                 except ValueError as exc:
                     raise DecideAPIError("decide: the API returned a response that is not JSON", 200) from exc
+                if not isinstance(payload, dict):
+                    raise DecideAPIError("decide: the API returned JSON that is not an object", 200)
+                return payload
             status = resp.status_code
             if status not in RETRY_STATUS and status < 500:
                 _log_client_error(resp, link_name)
