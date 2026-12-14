@@ -2,10 +2,12 @@ from lib.redaction import safe_opts
 from lib.vcon_redis import VconRedis
 from lib.logging_utils import init_logger
 from lib.openai_client import get_openai_client
+from lib.openai_request import is_retryable_error, temperature_to_send
 import logging
 import json
 from tenacity import (
     retry,
+    retry_if_exception,
     stop_after_attempt,
     wait_exponential,
     before_sleep_log,
@@ -30,14 +32,16 @@ AUDIT_META = {
 default_options = {
     "prompt": "Analyze this transcript and provide a list of relevant labels for categorization. Return your response as a JSON object with a single key 'labels' containing an array of strings.",
     "analysis_type": "labeled_analysis",
-    "model": "gpt-4-turbo",
+    "model": "gpt-6.1-terra",
     "sampling_rate": 1,
-    "temperature": 0.2,
     "source": {
         "analysis_type": "transcript",
         "text_location": "body.paragraphs.transcript",
     },
     "response_format": {"type": "json_object"},
+    # Sent as reasoning_effort on the Chat Completions call. Set to None to
+    # leave it out, for a model or proxy that rejects the parameter.
+    "reasoning_effort": "medium",
 }
 
 
@@ -49,19 +53,26 @@ def get_analysis_for_type(vcon, index, analysis_type):
 
 
 @retry(
+    retry=retry_if_exception(is_retryable_error),
     wait=wait_exponential(multiplier=2, min=1, max=65),
     stop=stop_after_attempt(6),
     before_sleep=before_sleep_log(logger, logging.INFO),
+    reraise=True,
 )
-def generate_analysis_with_labels(transcript, prompt, model, temperature, client, response_format) -> dict:
+def generate_analysis_with_labels(
+    transcript, prompt, model, client, response_format, reasoning_effort=None, temperature=None
+) -> str:
     messages = [
         {"role": "system", "content": "You are a helpful assistant that analyzes text and provides relevant labels."},
         {"role": "user", "content": prompt + "\n\n" + transcript},
     ]
 
-    response = client.chat.completions.create(
-        model=model, messages=messages, temperature=temperature, response_format=response_format
-    )
+    request = {"model": model, "messages": messages, "response_format": response_format}
+    if reasoning_effort is not None:
+        request["reasoning_effort"] = reasoning_effort
+    if temperature is not None:
+        request["temperature"] = temperature
+    response = client.chat.completions.create(**request)
 
     return response.choices[0].message.content
 
@@ -76,6 +87,7 @@ def run(
     merged_opts = default_options.copy()
     merged_opts.update(opts)
     opts = merged_opts
+    temperature = temperature_to_send(opts, link_name, logger)
 
     vcon_redis = VconRedis()
     vCon = vcon_redis.get_vcon(vcon_uuid)
@@ -128,9 +140,10 @@ def run(
                 transcript=source_text,
                 prompt=opts["prompt"],
                 model=opts["model"],
-                temperature=opts["temperature"],
                 client=client,
                 response_format=opts.get("response_format", {"type": "json_object"}),
+                reasoning_effort=opts.get("reasoning_effort"),
+                temperature=temperature,
             )
 
             # Parse the response to get labels
@@ -184,7 +197,7 @@ def run(
 
         except Exception as e:
             logger.error(
-                "Failed to generate analysis for vCon %s after multiple retries: %s",
+                "Failed to generate analysis for vCon %s: %s",
                 vcon_uuid,
                 e,
             )

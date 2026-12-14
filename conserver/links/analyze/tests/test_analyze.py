@@ -11,9 +11,12 @@ Environment variables are loaded from .env using python-dotenv.
 """
 
 import os
+import httpx
+import openai
 import pytest
 from unittest.mock import Mock, patch
 from pydash import get as pydash_get
+from tenacity import wait_none
 
 from links.analyze import (
     generate_analysis,
@@ -259,7 +262,8 @@ class TestDefaultOptions:
         assert "analysis_type" in default_options
         assert "model" in default_options
         assert "sampling_rate" in default_options
-        assert "temperature" in default_options
+        assert "reasoning_effort" in default_options
+        assert "temperature" not in default_options
         assert "system_prompt" in default_options
         assert "source" in default_options
 
@@ -267,9 +271,9 @@ class TestDefaultOptions:
         """Test that default options have the expected default values"""
         assert default_options["prompt"] == ""
         assert default_options["analysis_type"] == "summary"
-        assert default_options["model"] == "gpt-3.5-turbo-16k"
+        assert default_options["model"] == "gpt-6.1-terra"
         assert default_options["sampling_rate"] == 1
-        assert default_options["temperature"] == 0
+        assert default_options["reasoning_effort"] == "medium"
         assert default_options["system_prompt"] == "You are a helpful assistant."
         assert default_options["source"]["analysis_type"] == "transcript"
         assert default_options["source"]["text_location"] == "body.paragraphs.transcript"
@@ -515,8 +519,8 @@ class TestRealAPIIntegration:
         # Prepare opts
         opts = {
             "prompt": "Summarize this customer service interaction in one sentence.",
-            "model": "gpt-3.5-turbo",  # Use cheaper model for tests
-            "temperature": 0,
+            "model": default_options["model"],
+            "reasoning_effort": default_options["reasoning_effort"],
             "system_prompt": "You are a helpful assistant.",
         }
 
@@ -544,8 +548,8 @@ class TestRealAPIIntegration:
         # Prepare opts with custom system prompt
         opts = {
             "prompt": "Analyze the customer's emotional state.",
-            "model": "gpt-3.5-turbo",
-            "temperature": 0,
+            "model": default_options["model"],
+            "reasoning_effort": default_options["reasoning_effort"],
             "system_prompt": "You are a customer service expert specializing in emotional analysis.",
         }
 
@@ -555,3 +559,183 @@ class TestRealAPIIntegration:
         # Check that we get a valid response
         assert isinstance(result, str)
         assert len(result) > 0
+
+
+# ---------------------------------------------------------------------------
+# Retry policy and request parameters, without the network
+# ---------------------------------------------------------------------------
+
+_REQUEST = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+
+
+def _status_error(cls, status_code):
+    return cls(f"status {status_code}", response=httpx.Response(status_code, request=_REQUEST), body=None)
+
+
+def _completion(content="A summary."):
+    response = Mock()
+    response.choices = [Mock(message=Mock(content=content))]
+    response.usage = Mock(prompt_tokens=10, completion_tokens=5)
+    return response
+
+
+@pytest.fixture
+def no_usage_tracking():
+    with patch("links.analyze.send_ai_usage_data_for_tracking") as mock:
+        yield mock
+
+
+def _generate(client, **opts):
+    """Call generate_analysis with its own retry policy and no sleeps."""
+    no_wait = generate_analysis.retry_with(wait=wait_none())
+    return no_wait(
+        transcript="Customer: I was charged twice.",
+        client=client,
+        vcon_uuid="test-uuid",
+        opts={"prompt": "Summarize", "model": "test-model", **opts},
+    )
+
+
+@pytest.mark.parametrize(
+    "error_cls,status_code",
+    [
+        (openai.BadRequestError, 400),
+        (openai.AuthenticationError, 401),
+        (openai.PermissionDeniedError, 403),
+        (openai.NotFoundError, 404),
+        (openai.UnprocessableEntityError, 422),
+    ],
+)
+def test_generate_analysis_does_not_retry_client_errors(no_usage_tracking, error_cls, status_code):
+    client = Mock()
+    client.chat.completions.create.side_effect = _status_error(error_cls, status_code)
+
+    with pytest.raises(error_cls):
+        _generate(client)
+
+    assert client.chat.completions.create.call_count == 1
+
+
+def test_generate_analysis_retries_rate_limit_then_succeeds(no_usage_tracking):
+    client = Mock()
+    client.chat.completions.create.side_effect = [
+        _status_error(openai.RateLimitError, 429),
+        _status_error(openai.RateLimitError, 429),
+        _completion(),
+    ]
+
+    assert _generate(client) == "A summary."
+    assert client.chat.completions.create.call_count == 3
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        _status_error(openai.InternalServerError, 500),
+        _status_error(openai.InternalServerError, 503),
+        openai.APIConnectionError(request=_REQUEST),
+        openai.APITimeoutError(request=_REQUEST),
+    ],
+)
+def test_generate_analysis_retries_server_and_connection_errors(no_usage_tracking, error):
+    client = Mock()
+    client.chat.completions.create.side_effect = [error, _completion()]
+
+    assert _generate(client) == "A summary."
+    assert client.chat.completions.create.call_count == 2
+
+
+def test_generate_analysis_reraises_rate_limit_after_last_attempt(no_usage_tracking):
+    client = Mock()
+    client.chat.completions.create.side_effect = _status_error(openai.RateLimitError, 429)
+
+    with pytest.raises(openai.RateLimitError):
+        _generate(client)
+
+    assert client.chat.completions.create.call_count == 6
+
+
+def test_generate_analysis_sends_reasoning_effort_and_no_temperature(no_usage_tracking):
+    client = Mock()
+    client.chat.completions.create.return_value = _completion()
+
+    _generate(client, reasoning_effort="medium")
+
+    kwargs = client.chat.completions.create.call_args.kwargs
+    assert kwargs["reasoning_effort"] == "medium"
+    assert "temperature" not in kwargs
+
+
+def test_generate_analysis_sends_temperature_without_reasoning_effort(no_usage_tracking):
+    client = Mock()
+    client.chat.completions.create.return_value = _completion()
+
+    _generate(client, reasoning_effort=None, temperature=0)
+
+    kwargs = client.chat.completions.create.call_args.kwargs
+    assert "reasoning_effort" not in kwargs
+    assert kwargs["temperature"] == 0
+
+
+@patch("links.analyze.logger")
+@patch("links.analyze.get_openai_client")
+@patch("links.analyze.is_included", return_value=True)
+@patch("links.analyze.randomly_execute_with_sampling", return_value=True)
+def test_run_sends_default_model_and_drops_old_temperature(
+    mock_sampling, mock_is_included, mock_get_client, mock_logger, no_usage_tracking, mock_redis_with_vcon
+):
+    client = Mock()
+    client.chat.completions.create.return_value = _completion()
+    mock_get_client.return_value = client
+
+    run("test-uuid", "analyze", {"OPENAI_API_KEY": API_KEY, "temperature": 0})
+
+    kwargs = client.chat.completions.create.call_args.kwargs
+    assert kwargs["model"] == "gpt-6.1-terra"
+    assert kwargs["reasoning_effort"] == "medium"
+    assert "temperature" not in kwargs
+    assert "leaves out temperature" in mock_logger.warning.call_args.args[0]
+
+
+@patch("links.analyze.get_openai_client")
+@patch("links.analyze.is_included", return_value=True)
+@patch("links.analyze.randomly_execute_with_sampling", return_value=True)
+def test_run_sends_temperature_when_reasoning_effort_is_null(
+    mock_sampling, mock_is_included, mock_get_client, no_usage_tracking, mock_redis_with_vcon
+):
+    client = Mock()
+    client.chat.completions.create.return_value = _completion()
+    mock_get_client.return_value = client
+
+    run(
+        "test-uuid",
+        "analyze",
+        {"OPENAI_API_KEY": API_KEY, "model": "gpt-4.1", "reasoning_effort": None, "temperature": 0.2},
+    )
+
+    kwargs = client.chat.completions.create.call_args.kwargs
+    assert kwargs["model"] == "gpt-4.1"
+    assert "reasoning_effort" not in kwargs
+    assert kwargs["temperature"] == 0.2
+
+
+@patch("links.analyze.increment_counter")
+@patch("links.analyze.get_openai_client")
+@patch("links.analyze.is_included", return_value=True)
+@patch("links.analyze.randomly_execute_with_sampling", return_value=True)
+def test_run_raises_model_not_found_once_so_vcon_reaches_dead_letter_queue(
+    mock_sampling, mock_is_included, mock_get_client, mock_increment_counter, no_usage_tracking, mock_redis_with_vcon
+):
+    client = Mock()
+    client.chat.completions.create.side_effect = _status_error(openai.NotFoundError, 404)
+    mock_get_client.return_value = client
+
+    with pytest.raises(openai.NotFoundError):
+        run("test-uuid", "analyze", {"OPENAI_API_KEY": API_KEY})
+
+    assert client.chat.completions.create.call_count == 1
+    mock_redis_with_vcon.store_vcon.assert_not_called()
+    mock_increment_counter.assert_called_once_with(
+        "conserver.link.openai.analysis_failures",
+        attributes={"analysis_type": "summary", "link.name": "analyze"},
+    )

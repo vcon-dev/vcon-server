@@ -2,9 +2,11 @@ from lib.redaction import safe_opts
 from lib.vcon_redis import VconRedis
 from lib.logging_utils import init_logger
 from lib.openai_client import get_openai_client
+from lib.openai_request import is_retryable_error, temperature_to_send
 import logging
 from tenacity import (
     retry,
+    retry_if_exception,
     stop_after_attempt,
     wait_exponential,
     before_sleep_log,
@@ -29,9 +31,11 @@ AUDIT_META = {
 default_options = {
     "prompt": "Analyze this vCon and return a JSON object with your analysis.",
     "analysis_type": "json_analysis",
-    "model": "gpt-3.5-turbo-16k",
+    "model": "gpt-6.1-terra",
     "sampling_rate": 1,
-    "temperature": 0,
+    # Sent as reasoning_effort on the Chat Completions call. Set to None to
+    # leave it out, for a model or proxy that rejects the parameter.
+    "reasoning_effort": "medium",
     "system_prompt": "You are a helpful assistant that analyzes conversation data and returns structured JSON output.",
     "remove_body_properties": True,
 }
@@ -45,28 +49,33 @@ def get_analysis_for_type(vcon, analysis_type):
 
 
 @retry(
+    retry=retry_if_exception(is_retryable_error),
     wait=wait_exponential(multiplier=2, min=1, max=65),
     stop=stop_after_attempt(6),
     before_sleep=before_sleep_log(logger, logging.INFO),
+    reraise=True,
 )
-def generate_analysis(vcon_data, prompt, system_prompt, model, temperature, client) -> str:
+def generate_analysis(vcon_data, prompt, system_prompt, model, client, reasoning_effort=None, temperature=None) -> str:
     # Convert vcon_data to a JSON string
     vcon_data_json = json.dumps(vcon_data)
 
-    # Check and replace the system_prompt in the JSON string
-    if system_prompt in vcon_data_json:
+    # Remove the system prompt's text from the vCon JSON, for example where an
+    # earlier link recorded it in vendor_schema, so the model sees it only once.
+    if system_prompt and system_prompt in vcon_data_json:
         vcon_data_json = vcon_data_json.replace(system_prompt, "")
-        # Log that the system_prompt was found and replaced
-        logger.info(f"Replaced system_prompt in vcon_data for vcon_uuid: {vcon_uuid}")
+        logger.info("Removed the system_prompt text from the vCon data sent to the model")
 
     messages = [
         {"role": "system", "content": system_prompt},
-        {"role": "user", "content": prompt + "\n\n" + json.dumps(vcon_data)},
+        {"role": "user", "content": prompt + "\n\n" + vcon_data_json},
     ]
 
-    response = client.chat.completions.create(
-        model=model, messages=messages, temperature=temperature, response_format={"type": "json_object"}
-    )
+    request = {"model": model, "messages": messages, "response_format": {"type": "json_object"}}
+    if reasoning_effort is not None:
+        request["reasoning_effort"] = reasoning_effort
+    if temperature is not None:
+        request["temperature"] = temperature
+    response = client.chat.completions.create(**request)
     return response.choices[0].message.content
 
 
@@ -101,6 +110,7 @@ def run(
     merged_opts = default_options.copy()
     merged_opts.update(opts)
     opts = merged_opts
+    temperature = temperature_to_send(opts, link_name, logger)
 
     vcon_redis = VconRedis()
     vCon = vcon_redis.get_vcon(vcon_uuid)
@@ -140,8 +150,9 @@ def run(
             prompt=opts["prompt"],
             system_prompt=opts["system_prompt"],
             model=opts["model"],
-            temperature=opts["temperature"],
             client=client,
+            reasoning_effort=opts.get("reasoning_effort"),
+            temperature=temperature,
         )
 
         # Validate JSON response
@@ -158,7 +169,7 @@ def run(
 
     except Exception as e:
         logger.error(
-            "Failed to generate analysis for vCon %s after multiple retries: %s",
+            "Failed to generate analysis for vCon %s: %s",
             vcon_uuid,
             e,
         )

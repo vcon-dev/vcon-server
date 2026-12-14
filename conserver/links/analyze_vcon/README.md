@@ -7,10 +7,10 @@ The Analyze vCon link is a specialized plugin that performs AI-powered analysis 
 ## Features
 
 - Whole vCon analysis with structured JSON output
-- Support for OpenAI's GPT models (default: gpt-3.5-turbo-16k)
+- Default model `gpt-6.1-terra` with `reasoning_effort: medium`
 - Configurable system prompts for analysis context
 - Optional body property removal to optimize token usage
-- Automatic retry mechanism with exponential backoff
+- Retries rate limits, 5xx responses and connection errors with exponential backoff
 - JSON response validation
 - Metrics tracking for analysis time and failures
 
@@ -20,9 +20,9 @@ The Analyze vCon link is a specialized plugin that performs AI-powered analysis 
 default_options = {
     "prompt": "Analyze this vCon and return a JSON object with your analysis.",
     "analysis_type": "json_analysis",
-    "model": "gpt-3.5-turbo-16k",
+    "model": "gpt-6.1-terra",
     "sampling_rate": 1,
-    "temperature": 0,
+    "reasoning_effort": "medium",
     "system_prompt": "You are a helpful assistant that analyzes conversation data and returns structured JSON output.",
     "remove_body_properties": True,
 }
@@ -34,8 +34,9 @@ default_options = {
 - `analysis_type`: The type of analysis to be performed (e.g., "json_analysis")
 - `model`: The OpenAI model to use for analysis
 - `sampling_rate`: Rate at which vCons should be processed (0-1)
-- `temperature`: Controls randomness in the model's output (0-1)
-- `system_prompt`: Context-setting prompt for the AI model
+- `reasoning_effort`: Sent as `reasoning_effort` on the call. Set `None` to leave it out for a model or proxy that rejects it, such as `gpt-4.1`
+- `temperature`: Not set by default. Sent only when `reasoning_effort` is `none` or `None`, because current reasoning models reject it otherwise. When `reasoning_effort` is set, the link leaves `temperature` out and logs a warning
+- `system_prompt`: Context-setting prompt for the AI model. Its text is removed from the vCon data sent to the model, where an earlier link recorded it in `vendor_schema`
 - `remove_body_properties`: Whether to remove body properties from dialogs to optimize token usage
 
 ## Usage
@@ -51,8 +52,9 @@ The link processes vCons by:
 
 ## Error Handling
 
-- Implements retry logic with exponential backoff
-- Maximum of 6 retry attempts
+- Retries a rate limit (429), a 5xx response or a connection error with exponential backoff, up to 6 attempts in all
+- Raises any other error, such as 400, 401, 403, 404 or 422, on the first attempt
+- After the last attempt, raises the SDK's own error, such as `RateLimitError`
 - JSON response validation
 - Logs failures and tracks metrics for analysis failures
 

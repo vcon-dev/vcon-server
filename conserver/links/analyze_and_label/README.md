@@ -35,12 +35,13 @@ The link accepts the following configuration options:
 |--------|-------------|--------|
 | `prompt` | The prompt sent to OpenAI for analysis | "Analyze this transcript and provide a list of relevant labels for categorization..." |
 | `analysis_type` | The type assigned to the analysis output | "labeled_analysis" |
-| `model` | The OpenAI model to use | "gpt-4-turbo" |
+| `model` | The OpenAI model to use | "gpt-6.1-terra" |
 | `sampling_rate` | Rate at which to run the analysis (1 = 100%, 0.5 = 50%, etc.) | 1 |
-| `temperature` | The temperature parameter for the OpenAI API | 0.2 |
 | `source.analysis_type` | The type of analysis to use as source | "transcript" |
 | `source.text_location` | The JSON path to the text within the source analysis | "body.paragraphs.transcript" |
 | `response_format` | Format specification for the OpenAI API response | `{"type": "json_object"}` |
+| `reasoning_effort` | Sent as `reasoning_effort` on the call. Set `None` to leave it out for a model or proxy that rejects it, such as `gpt-4.1` | "medium" |
+| `temperature` | Sent only when `reasoning_effort` is `none` or `None`. Otherwise the link leaves it out and logs a warning, because current reasoning models reject it | None |
 | `OPENAI_API_KEY` | The OpenAI API key (required but not defined in defaults) | None |
 
 ## Usage Example
@@ -56,7 +57,7 @@ run(
         "OPENAI_API_KEY": "your-openai-api-key",
         # Optionally override other defaults
         "prompt": "Identify key topics, sentiments, and issues in this conversation. Return your response as a JSON object with a single key 'labels' containing an array of strings.",
-        "model": "gpt-3.5-turbo"
+        "model": "gpt-6.1-terra"
     }
 )
 ```
@@ -75,7 +76,9 @@ Example specialized prompts:
 
 The link handles errors as follows:
 
-- Exponential backoff retry mechanism for API calls
+- Retries a rate limit (429), a 5xx response or a connection error with exponential backoff, up to 6 attempts in all
+- Raises any other error, such as 400, 401, 403, 404 or 422, on the first attempt
+- After the last attempt, raises the SDK's own error, such as `RateLimitError`
 - JSON parsing error handling
 - Logging of errors and performance metrics
 

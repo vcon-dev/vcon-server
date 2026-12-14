@@ -2,9 +2,11 @@ from lib.redaction import safe_opts
 from lib.vcon_redis import VconRedis
 from lib.logging_utils import init_logger
 from lib.openai_client import get_openai_client, get_vendor_from_opts
+from lib.openai_request import is_retryable_error, temperature_to_send
 import logging
 from tenacity import (
     retry,
+    retry_if_exception,
     stop_after_attempt,
     wait_exponential,
     before_sleep_log,
@@ -30,9 +32,11 @@ AUDIT_META = {
 default_options = {
     "prompt": "",
     "analysis_type": "summary",
-    "model": "gpt-3.5-turbo-16k",
+    "model": "gpt-6.1-terra",
     "sampling_rate": 1,
-    "temperature": 0,
+    # Sent as reasoning_effort on the Chat Completions call. Set to None to
+    # leave it out, for a model or proxy that rejects the parameter.
+    "reasoning_effort": "medium",
     "system_prompt": "You are a helpful assistant.",
     "source": {
         "analysis_type": "transcript",
@@ -49,15 +53,19 @@ def get_analysis_for_type(vcon, index, analysis_type):
 
 
 @retry(
+    retry=retry_if_exception(is_retryable_error),
     wait=wait_exponential(multiplier=2, min=1, max=65),
     stop=stop_after_attempt(6),
     before_sleep=before_sleep_log(logger, logging.INFO),
+    reraise=True,
 )
 def generate_analysis(transcript, client, vcon_uuid, opts) -> str:
-    # Extract parameters from opts
+    # Extract parameters from opts. reasoning_effort and temperature are sent
+    # only when set; run() clears a temperature the model would reject.
     prompt = opts.get("prompt", "")
     model = opts["model"]
-    temperature = opts["temperature"]
+    reasoning_effort = opts.get("reasoning_effort")
+    temperature = opts.get("temperature")
     system_prompt = opts.get("system_prompt", "You are a helpful assistant.")
     send_ai_usage_data_to_url = opts.get("send_ai_usage_data_to_url", "")
     ai_usage_api_token = opts.get("ai_usage_api_token", "")
@@ -71,7 +79,12 @@ def generate_analysis(transcript, client, vcon_uuid, opts) -> str:
     # logger.info(f"messages: {messages}")
     # logger.info(f"MODEL: {model}")
 
-    sentiment_result = client.chat.completions.create(model=model, messages=messages, temperature=temperature)
+    request = {"model": model, "messages": messages}
+    if reasoning_effort is not None:
+        request["reasoning_effort"] = reasoning_effort
+    if temperature is not None:
+        request["temperature"] = temperature
+    sentiment_result = client.chat.completions.create(**request)
     send_ai_usage_data_for_tracking(
         vcon_uuid=vcon_uuid,
         input_units=sentiment_result.usage.prompt_tokens,
@@ -96,6 +109,7 @@ def run(
     merged_opts = default_options.copy()
     merged_opts.update(opts)
     opts = merged_opts
+    opts["temperature"] = temperature_to_send(opts, link_name, logger)
 
     vcon_redis = VconRedis()
     vCon = vcon_redis.get_vcon(vcon_uuid)
@@ -157,7 +171,7 @@ def run(
             )
         except Exception as e:
             logger.error(
-                "Failed to generate analysis for vCon %s after multiple retries: %s",
+                "Failed to generate analysis for vCon %s: %s",
                 vcon_uuid,
                 e,
             )
