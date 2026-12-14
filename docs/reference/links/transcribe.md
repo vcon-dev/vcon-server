@@ -58,7 +58,7 @@ links:
       vendor: openai
       vendor_options:
         OPENAI_API_KEY: your-openai-key
-        model: gpt-4o-transcribe
+        model: gpt-transcribe
         minimum_duration: 3
 ```
 

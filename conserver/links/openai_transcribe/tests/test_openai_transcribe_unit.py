@@ -1,16 +1,24 @@
+from contextlib import ExitStack
 from types import SimpleNamespace
 from unittest.mock import ANY, MagicMock, Mock, call, mock_open, patch
 
+import httpx
+import openai
 import pytest
+import requests
+from tenacity import wait_none
 
 from .. import (
     combine_transcription_results,
+    default_options,
     find_silence_split_points,
     get_audio_duration,
     get_transcription,
+    is_retryable_error,
     run,
     split_audio_file,
     transcribe_openai,
+    usage_units,
 )
 
 MODULE = run.__module__
@@ -376,3 +384,244 @@ def test_run_increments_counter_and_reraises_transcription_errors():
         attributes={"link.name": "openai-link"},
     )
     redis_client.store_vcon.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Default model, languages, duration usage and retry policy, without the network
+# ---------------------------------------------------------------------------
+
+_REQUEST = httpx.Request("POST", "https://api.openai.com/v1/audio/transcriptions")
+_DURATION_USAGE = {"type": "duration", "seconds": 114.0}
+
+
+def _status_error(cls, status_code):
+    return cls(f"status {status_code}", response=httpx.Response(status_code, request=_REQUEST), body=None)
+
+
+def _download_error(status_code):
+    response = requests.Response()
+    response.status_code = status_code
+    return requests.HTTPError(f"status {status_code}", response=response)
+
+
+def _download_ok():
+    return Mock(headers={}, content=b"audio-bytes", raise_for_status=Mock())
+
+
+def _patched_transcribe(stack, client, download=None, usage_mock=None):
+    """Patch the download, temp files and chunking around transcribe_openai."""
+    temp_context, _temp_file = make_tempfile("/tmp/original.wav")
+    get = Mock(side_effect=download) if download is not None else Mock(return_value=_download_ok())
+    stack.enter_context(patch(f"{MODULE}.get_openai_client", return_value=client))
+    stack.enter_context(patch(f"{MODULE}.requests.get", get))
+    stack.enter_context(patch(f"{MODULE}.tempfile.NamedTemporaryFile", return_value=temp_context))
+    stack.enter_context(patch(f"{MODULE}.split_audio_file", return_value=["/tmp/chunk_1.mp3"]))
+    stack.enter_context(patch("builtins.open", mock_open(read_data=b"chunk")))
+    stack.enter_context(patch(f"{MODULE}.os.unlink"))
+    stack.enter_context(patch(f"{MODULE}.send_ai_usage_data_for_tracking", usage_mock or Mock()))
+    return get
+
+
+def _transcribe(opts=None, vcon_uuid=None):
+    """Call transcribe_openai with its own retry policy and no sleeps."""
+    no_wait = transcribe_openai.retry_with(wait=wait_none())
+    return no_wait("https://example.com/call.wav", opts=opts or {"OPENAI_API_KEY": "key"}, vcon_uuid=vcon_uuid)
+
+
+def test_default_options_name_a_live_model_and_no_dead_language_key():
+    assert default_options["model"] == "gpt-transcribe"
+    assert default_options["languages"] is None
+    assert "language" not in default_options
+
+
+@pytest.mark.parametrize(
+    "usage,expected",
+    [
+        (_DURATION_USAGE, (114, 0, "seconds")),
+        ({"type": "tokens", "input_tokens": 11, "output_tokens": 4}, (11, 4, "tokens")),
+        (None, (0, 0, "tokens")),
+    ],
+)
+def test_usage_units_reports_seconds_for_duration_usage_and_tokens_otherwise(usage, expected):
+    assert usage_units(usage) == expected
+
+
+def test_combine_transcription_results_sums_duration_usage():
+    result = combine_transcription_results(
+        [
+            {"text": "hello", "usage": {"type": "duration", "seconds": 60.0}},
+            {"text": "world", "usage": {"type": "duration", "seconds": 54.0}},
+        ]
+    )
+
+    assert result["text"] == "hello world"
+    assert result["usage"] == {"type": "duration", "seconds": 114.0}
+
+
+def test_transcribe_openai_reports_duration_usage_in_seconds():
+    client = Mock()
+    client.audio.transcriptions.create.return_value = make_transcription_response(
+        {"text": "hello", "languages": [{"code": "en"}], "usage": _DURATION_USAGE}
+    )
+    usage = Mock()
+
+    with ExitStack() as stack:
+        _patched_transcribe(stack, client, usage_mock=usage)
+        result = _transcribe(
+            opts={"OPENAI_API_KEY": "key", "model": "gpt-transcribe", "send_ai_usage_data_to_url": "https://u.example"},
+            vcon_uuid="vc-1",
+        )
+
+    assert result["languages"] == [{"code": "en"}]
+    kwargs = usage.call_args.kwargs
+    assert (kwargs["input_units"], kwargs["output_units"], kwargs["unit_type"]) == (114, 0, "seconds")
+    assert kwargs["model"] == "gpt-transcribe"
+
+
+@pytest.mark.parametrize("languages,sent", [(["en", "es"], ["en", "es"]), ("en", ["en"])])
+def test_transcribe_openai_sends_languages_in_the_request_body(languages, sent):
+    client = Mock()
+    client.audio.transcriptions.create.return_value = make_transcription_response({"text": "hola"})
+
+    with ExitStack() as stack:
+        _patched_transcribe(stack, client)
+        _transcribe(opts={"OPENAI_API_KEY": "key", "languages": languages})
+
+    kwargs = client.audio.transcriptions.create.call_args.kwargs
+    assert kwargs["extra_body"] == {"languages": sent}
+    assert "language" not in kwargs
+
+
+def test_transcribe_openai_sends_only_model_and_file_by_default():
+    client = Mock()
+    client.audio.transcriptions.create.return_value = make_transcription_response({"text": "hello"})
+
+    with ExitStack() as stack:
+        _patched_transcribe(stack, client)
+        _transcribe()
+
+    kwargs = client.audio.transcriptions.create.call_args.kwargs
+    assert set(kwargs) == {"model", "file"}
+    assert kwargs["model"] == "gpt-transcribe"
+
+
+@pytest.mark.parametrize(
+    "error_cls,status_code",
+    [
+        (openai.BadRequestError, 400),
+        (openai.AuthenticationError, 401),
+        (openai.PermissionDeniedError, 403),
+        (openai.NotFoundError, 404),
+        (openai.UnprocessableEntityError, 422),
+    ],
+)
+def test_transcribe_openai_does_not_retry_client_errors(error_cls, status_code):
+    client = Mock()
+    client.audio.transcriptions.create.side_effect = _status_error(error_cls, status_code)
+
+    with ExitStack() as stack:
+        get = _patched_transcribe(stack, client)
+        with pytest.raises(error_cls):
+            _transcribe()
+
+    assert client.audio.transcriptions.create.call_count == 1
+    assert get.call_count == 1
+
+
+def test_transcribe_openai_retries_rate_limit_then_succeeds():
+    client = Mock()
+    client.audio.transcriptions.create.side_effect = [
+        _status_error(openai.RateLimitError, 429),
+        _status_error(openai.RateLimitError, 429),
+        make_transcription_response({"text": "hello"}),
+    ]
+
+    with ExitStack() as stack:
+        _patched_transcribe(stack, client)
+        assert _transcribe()["text"] == "hello"
+
+    assert client.audio.transcriptions.create.call_count == 3
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        _status_error(openai.InternalServerError, 500),
+        _status_error(openai.InternalServerError, 503),
+        openai.APIConnectionError(request=_REQUEST),
+        openai.APITimeoutError(request=_REQUEST),
+    ],
+)
+def test_transcribe_openai_retries_server_and_connection_errors(error):
+    client = Mock()
+    client.audio.transcriptions.create.side_effect = [error, make_transcription_response({"text": "hello"})]
+
+    with ExitStack() as stack:
+        _patched_transcribe(stack, client)
+        assert _transcribe()["text"] == "hello"
+
+    assert client.audio.transcriptions.create.call_count == 2
+
+
+def test_transcribe_openai_reraises_rate_limit_after_last_attempt():
+    client = Mock()
+    client.audio.transcriptions.create.side_effect = _status_error(openai.RateLimitError, 429)
+
+    with ExitStack() as stack:
+        _patched_transcribe(stack, client)
+        with pytest.raises(openai.RateLimitError):
+            _transcribe()
+
+    assert client.audio.transcriptions.create.call_count == 6
+
+
+@pytest.mark.parametrize(
+    "error",
+    [requests.ConnectionError("reset"), requests.Timeout("slow"), _download_error(503), _download_error(429)],
+)
+def test_transcribe_openai_retries_transient_download_errors(error):
+    client = Mock()
+    client.audio.transcriptions.create.return_value = make_transcription_response({"text": "hello"})
+    failing = Mock(headers={}, content=b"", raise_for_status=Mock(side_effect=error))
+
+    with ExitStack() as stack:
+        get = _patched_transcribe(stack, client, download=[failing, _download_ok()])
+        assert _transcribe()["text"] == "hello"
+
+    assert get.call_count == 2
+
+
+@pytest.mark.parametrize("status_code", [403, 404])
+def test_transcribe_openai_does_not_retry_download_client_errors(status_code):
+    client = Mock()
+    failing = Mock(headers={}, content=b"", raise_for_status=Mock(side_effect=_download_error(status_code)))
+
+    with ExitStack() as stack:
+        get = _patched_transcribe(stack, client, download=[failing])
+        with pytest.raises(requests.HTTPError):
+            _transcribe()
+
+    assert get.call_count == 1
+    client.audio.transcriptions.create.assert_not_called()
+
+
+@pytest.mark.parametrize("error", [ValueError("bad audio"), RuntimeError("ffmpeg failed")])
+def test_is_retryable_error_rejects_other_exceptions(error):
+    assert is_retryable_error(error) is False
+
+
+def test_run_warns_that_language_never_reached_the_api():
+    fake_vcon = FakeVcon(dialogs=[{"type": "recording", "duration": 10, "url": "https://example.com/audio.mp3"}])
+    redis_client = Mock(get_vcon=Mock(return_value=fake_vcon), store_vcon=Mock())
+
+    with (
+        patch(f"{MODULE}.VconRedis", return_value=redis_client),
+        patch(f"{MODULE}.transcribe_openai", return_value={"text": "hello", "usage": _DURATION_USAGE}),
+        patch(f"{MODULE}.logger") as mock_logger,
+    ):
+        run("vc-1", "openai-link", opts={"language": "en"})
+
+    message = mock_logger.warning.call_args.args[0] % mock_logger.warning.call_args.args[1:]
+    assert "openai-link ignores the language option" in message
+    assert "use languages, such as ['en']" in message
+    assert fake_vcon.added_analysis[0]["body"]["text"] == "hello"

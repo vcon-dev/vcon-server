@@ -19,7 +19,7 @@ Example
           vendor: openai
           vendor_options:
             api_key: ${OPENAI_API_KEY}
-            model: whisper-1
+            model: gpt-transcribe
 
 Supported vendors
 -----------------

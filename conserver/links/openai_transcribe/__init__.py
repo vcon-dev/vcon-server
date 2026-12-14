@@ -11,8 +11,10 @@ import re
 from urllib.parse import unquote, urlparse
 from lib.logging_utils import init_logger
 import logging
+from openai import APIConnectionError, APIStatusError, RateLimitError
 from tenacity import (
     retry,
+    retry_if_exception,
     stop_after_attempt,
     wait_exponential,
     before_sleep_log,
@@ -45,26 +47,57 @@ AUDIT_META = {
     "safe_opts_keys": ["model"],
 }
 
-# Default options for Deepgram transcription link
+# Default options for the OpenAI transcription link
 # - minimum_duration: minimum length (in seconds) for a dialog to be considered for transcription
-# - DEEPGRAM_KEY: API key for Deepgram
-# - api: dictionary of Deepgram API options
-# (Note: 'api' is not present in the original default_options, but is expected in opts in run)
+# - languages: expected input languages, such as ["en"] or ["en", "es"]. Sent only when set.
+#   gpt-transcribe takes this list in place of the single ``language`` field.
 default_options = {
     "OPENAI_API_KEY": None,
     "AZURE_OPENAI_API_KEY": None,
     "AZURE_OPENAI_ENDPOINT": None,
     "AZURE_OPENAI_API_VERSION": "2024-10-21",
-    "model": "gpt-4o-transcribe",
-    "language": "en",
+    "model": "gpt-transcribe",
+    "languages": None,
     "minimum_duration": 3,
-    # 8 minutes in seconds to be on the safer side (OpenAI context window limit is
-    # 16000 input tokens (approx 10 minutes) and 20000 output tokens)
+    # 8 minutes per chunk. The API takes files up to 25 MB, and an 8 minute
+    # chunk exported as mono 16 kHz 128 kbps MP3 is about 7.7 MB.
     "max_chunk_duration": 480,
     "use_silence_chunking": True,  # Enable silence-based chunking by default
     "silence_thresh": -40,  # Silence threshold in dBFS
     "silence_len": 2000,  # Minimum silence length in milliseconds
 }
+
+
+def is_retryable_error(exc):
+    """Retry rate limits, 5xx responses and connection errors, nothing else.
+
+    Covers both the OpenAI call and the audio download, since one retry wraps
+    both. A 400, 401, 403, 404 or 422 fails the same way on every attempt, so
+    retrying it only delays the vCon on its way to the dead letter queue.
+    APITimeoutError is a subclass of APIConnectionError.
+    """
+    if isinstance(exc, (RateLimitError, APIConnectionError)):
+        return True
+    if isinstance(exc, APIStatusError):
+        return exc.status_code >= 500
+    if isinstance(exc, (requests.ConnectionError, requests.Timeout)):
+        return True
+    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+        return exc.response.status_code == 429 or exc.response.status_code >= 500
+    return False
+
+
+def usage_units(usage):
+    """Return (input_units, output_units, unit_type) for the AI usage report.
+
+    gpt-transcribe bills by audio length and reports usage as
+    ``{"type": "duration", "seconds": N}``. Earlier transcription models
+    report tokens. Some providers return no usage at all.
+    """
+    usage = usage or {}
+    if usage.get("type") == "duration":
+        return round(usage.get("seconds") or 0), 0, "seconds"
+    return usage.get("input_tokens", 0), usage.get("output_tokens", 0), "tokens"
 
 
 def get_transcription(vcon, index):
@@ -315,21 +348,27 @@ def combine_transcription_results(results: list) -> dict:
     # Combine text from all results
     combined_text = " ".join([result.get("text", "") for result in results if result.get("text")])
 
-    # Combine usage statistics
-    total_input_tokens = sum([(result.get("usage") or {}).get("input_tokens", 0) for result in results])
-    total_output_tokens = sum([(result.get("usage") or {}).get("output_tokens", 0) for result in results])
-    total_tokens = sum([(result.get("usage") or {}).get("total_tokens", 0) for result in results])
+    # Combine usage statistics. gpt-transcribe reports seconds of audio,
+    # earlier models report tokens.
+    usages = [result.get("usage") or {} for result in results]
+    if any(usage.get("type") == "duration" for usage in usages):
+        combined_usage = {"type": "duration", "seconds": sum(usage.get("seconds") or 0 for usage in usages)}
+    else:
+        total_input_tokens = sum(usage.get("input_tokens", 0) for usage in usages)
+        total_output_tokens = sum(usage.get("output_tokens", 0) for usage in usages)
+        total_tokens = sum(usage.get("total_tokens", 0) for usage in usages)
+        combined_usage = {
+            "type": "tokens",
+            "input_tokens": total_input_tokens,
+            "total_tokens": total_tokens,
+            "output_tokens": total_output_tokens,
+            "input_token_details": {"text_tokens": 0, "audio_tokens": total_input_tokens},
+        }
 
     # Use the first result as base and update with combined data
     combined_result = results[0].copy()
     combined_result["text"] = combined_text
-    combined_result["usage"] = {
-        "type": "tokens",
-        "input_tokens": total_input_tokens,
-        "total_tokens": total_tokens,
-        "output_tokens": total_output_tokens,
-        "input_token_details": {"text_tokens": 0, "audio_tokens": total_input_tokens},
-    }
+    combined_result["usage"] = combined_usage
 
     # Add metadata about chunking
     combined_result["chunked_transcription"] = {"total_chunks": len(results), "chunk_results": results}
@@ -338,16 +377,18 @@ def combine_transcription_results(results: list) -> dict:
 
 
 @retry(
+    retry=retry_if_exception(is_retryable_error),
     wait=wait_exponential(
         multiplier=2, min=1, max=65
     ),  # Exponential backoff: 1, 2, 4, ... up to 32 seconds, max total < 65s
-    stop=stop_after_attempt(6),  # Retry up to 6 times
+    stop=stop_after_attempt(6),  # Up to 6 attempts in all
     before_sleep=before_sleep_log(logger, logging.INFO),
+    reraise=True,
 )
 def transcribe_openai(url: str, opts: dict = None, vcon_uuid: str = None) -> dict:
     """
-    Get the transcription result from the Azure OpenAI Whisper API.
-    This function handles audio files longer than 25 minutes by splitting them into chunks.
+    Download a recording and transcribe it with an OpenAI-compatible transcription API.
+    Audio longer than ``max_chunk_duration`` is split into chunks, which are transcribed in turn.
 
     Args:
         url: URL of the audio file to transcribe
@@ -360,7 +401,10 @@ def transcribe_openai(url: str, opts: dict = None, vcon_uuid: str = None) -> dic
     if opts is None:
         opts = default_options
 
-    model = opts.get("model", "gpt-4o-transcribe")
+    model = opts.get("model", default_options["model"])
+    languages = opts.get("languages")
+    if isinstance(languages, str):
+        languages = [languages]
     max_chunk_duration = opts.get("max_chunk_duration", 480)
     client = get_openai_client(opts)
 
@@ -405,11 +449,12 @@ def transcribe_openai(url: str, opts: dict = None, vcon_uuid: str = None) -> dic
                     chunk_file_obj = io.BytesIO(chunk_file.read())
                     chunk_file_obj.name = os.path.basename(chunk_path)
 
-                    # Make the transcription request for this chunk
-                    transcription = client.audio.transcriptions.create(
-                        model=model,
-                        file=chunk_file_obj,
-                    )
+                    # Make the transcription request for this chunk. The SDK has no
+                    # languages argument yet, so it goes in the request body.
+                    request = {"model": model, "file": chunk_file_obj}
+                    if languages:
+                        request["extra_body"] = {"languages": list(languages)}
+                    transcription = client.audio.transcriptions.create(**request)
                     # Convert response to dict format
                     result = transcription.dict()
                     transcription_results.append(result)
@@ -427,16 +472,15 @@ def transcribe_openai(url: str, opts: dict = None, vcon_uuid: str = None) -> dic
             ai_usage_api_token = opts.get("ai_usage_api_token", "")
 
             if vcon_uuid:
-                usage_info = result.get("usage") or {}  # providers such as Telnyx Inference return usage: null
-                input_units = usage_info.get("input_tokens", 0)
-                output_units = usage_info.get("output_tokens", 0)
+                # Providers such as Telnyx Inference return usage: null
+                input_units, output_units, unit_type = usage_units(result.get("usage"))
 
                 # Send usage data if available (function handles empty URL/token gracefully)
                 send_ai_usage_data_for_tracking(
                     vcon_uuid=vcon_uuid,
                     input_units=input_units,
                     output_units=output_units,
-                    unit_type="tokens",
+                    unit_type=unit_type,
                     type="VCON_PROCESSING",
                     send_ai_usage_data_to_url=send_ai_usage_data_to_url,
                     ai_usage_api_token=ai_usage_api_token,
@@ -486,6 +530,12 @@ def run(
     merged_opts.update(opts)
     opts = merged_opts
     logger.info(f"Starting openai_transcribe plugin for vCon: {vcon_uuid} with options")
+    if "language" in opts:
+        logger.warning(
+            "%s ignores the language option, which never reached the API; use languages, such as [%r]",
+            link_name,
+            opts["language"],
+        )
 
     vcon_redis = VconRedis()
     vCon = vcon_redis.get_vcon(vcon_uuid)
@@ -542,7 +592,7 @@ def run(
             logger.info(f"Transcribing dialog {index} in vCon {vCon.uuid} via OpenAI API...")
             result = transcribe_openai(dialog["url"], opts, vcon_uuid)
         except Exception as e:
-            logger.error("Failed to transcribe vCon %s after multiple retries: %s", vcon_uuid, e, exc_info=True)
+            logger.error("Failed to transcribe vCon %s: %s", vcon_uuid, e, exc_info=True)
             increment_counter("conserver.link.openai.transcription_failures", attributes=attrs)
             raise e
         elapsed = time.time() - start
