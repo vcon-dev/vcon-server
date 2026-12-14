@@ -35,7 +35,7 @@ The code reads 46 variables.
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none | string | `common/lib/json_log_formatter.py`<br>`common/lib/metrics.py`<br>`common/lib/tracing.py` | OTLP endpoint for the worker's metrics and its own spans. Unset or empty, neither is exported. With `http/protobuf` the code appends `/v1/metrics` or `/v1/traces`. |
 | `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | none | string | `common/lib/otlp_config.py` | Full OTLP/HTTP URL for metrics. Overrides the path built from `OTEL_EXPORTER_OTLP_ENDPOINT`. |
 | `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` | none | string | `common/lib/otlp_config.py` | Use `grpc` or `http/protobuf` for metrics only. Overrides `OTEL_EXPORTER_OTLP_PROTOCOL`. |
-| `OTEL_EXPORTER_OTLP_PROTOCOL` | none | string | `common/lib/otlp_config.py` | Export protocol for metrics and spans, `grpc` or `http/protobuf`. Unset means `grpc`. Other values fall back to `grpc` with a warning. |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | none | string | `common/lib/otlp_config.py` | Export protocol for metrics and spans, `grpc` or `http/protobuf`. Unset means `grpc`. Other values fall back to `grpc` with a warning. `opentelemetry-instrument` reads it too, and Compose sets `grpc` when it is unset. |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | none | string | `common/lib/otlp_config.py` | Full OTLP/HTTP URL for spans. Overrides the path built from `OTEL_EXPORTER_OTLP_ENDPOINT`. |
 | `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` | none | string | `common/lib/otlp_config.py` | Use `grpc` or `http/protobuf` for spans only. Overrides `OTEL_EXPORTER_OTLP_PROTOCOL`. |
 | `OTEL_METRIC_EXPORT_INTERVAL` | `5000` | integer | `common/lib/metrics.py` | Metric export interval in milliseconds. |
@@ -82,7 +82,6 @@ Scripts, Docker Compose and the OpenTelemetry tools read these. The table above 
 | `CONSERVER_EXTERNAL_PORT` | `docker-compose.yml` | `8000` | Host port published for the `api` service. |
 | `OTEL_EXPORTER_OTLP_HEADERS` | `opentelemetry-instrument` | empty | Headers for OTLP export. Compose passes it to `api` and `conserver`. |
 | `OTEL_EXPORTER_OTLP_INSECURE` | `opentelemetry-instrument` | `false` in Compose | Turns off TLS for OTLP export. Compose passes it to `api` and `conserver`. |
-| `OTEL_EXPORTER_OTLP_PROTOCOL` | `opentelemetry-instrument` | `grpc` in Compose | OTLP protocol. The custom metrics in `common/lib/metrics.py` always use the gRPC exporter, whatever this says. |
 | `OTEL_RESOURCE_ATTRIBUTES` | `opentelemetry-instrument` | `deployment.environment=dev` in Compose | Resource attributes. The Compose file fixes this value for `api` and `conserver`. |
 | `REDIS_MIGRATION_SOURCE_URL` | `scripts/migrate_redis_json.py` | required | Redis URL to copy from. See the [Redis migration](../installation/redis-migration.md). |
 | `REDIS_MIGRATION_TARGET_URL` | `scripts/migrate_redis_json.py` | required | Redis URL to copy to. |

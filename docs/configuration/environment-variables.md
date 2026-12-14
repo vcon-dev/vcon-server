@@ -122,7 +122,7 @@ Set `EGRESS_FORMAT_VERSION=0.0.1` for downstream consumers that still need the o
 
 The `api` and `conserver` Compose commands run under `opentelemetry-instrument`, which also takes `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_EXPORTER_OTLP_INSECURE` and `OTEL_EXPORTER_OTLP_HEADERS`.
 
-The server's own metrics always use the OTLP gRPC exporter, and `OTEL_EXPORTER_OTLP_PROTOCOL` does not change that. An endpoint that accepts only `http/protobuf`, such as the Langfuse examples in `.env.example`, suits the auto-instrumented traces and not those metrics.
+The server's own metrics and spans follow `OTEL_EXPORTER_OTLP_PROTOCOL` too: `grpc`, the default, or `http/protobuf`, which posts to `<endpoint>/v1/metrics` and `<endpoint>/v1/traces`. `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` and `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` set it for one signal, and `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` give one signal a full URL. Langfuse, in the `.env.example` examples, accepts traces only, so send metrics through a collector.
 
 The [metrics reference](../reference/metrics.md) lists the metric names. [Monitoring](../operations/monitoring.md) covers the setup.
 

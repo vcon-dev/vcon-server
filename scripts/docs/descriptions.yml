@@ -32,7 +32,6 @@ environment:
     | `CONSERVER_EXTERNAL_PORT` | `docker-compose.yml` | `8000` | Host port published for the `api` service. |
     | `OTEL_EXPORTER_OTLP_HEADERS` | `opentelemetry-instrument` | empty | Headers for OTLP export. Compose passes it to `api` and `conserver`. |
     | `OTEL_EXPORTER_OTLP_INSECURE` | `opentelemetry-instrument` | `false` in Compose | Turns off TLS for OTLP export. Compose passes it to `api` and `conserver`. |
-    | `OTEL_EXPORTER_OTLP_PROTOCOL` | `opentelemetry-instrument` | `grpc` in Compose | OTLP protocol. The custom metrics in `common/lib/metrics.py` always use the gRPC exporter, whatever this says. |
     | `OTEL_RESOURCE_ATTRIBUTES` | `opentelemetry-instrument` | `deployment.environment=dev` in Compose | Resource attributes. The Compose file fixes this value for `api` and `conserver`. |
     | `REDIS_MIGRATION_SOURCE_URL` | `scripts/migrate_redis_json.py` | required | Redis URL to copy from. See the [Redis migration](../installation/redis-migration.md). |
     | `REDIS_MIGRATION_TARGET_URL` | `scripts/migrate_redis_json.py` | required | Redis URL to copy to. |
@@ -59,7 +58,7 @@ environment:
     OTEL_EXPORTER_OTLP_ENDPOINT: OTLP endpoint for the worker's metrics and its own spans. Unset or empty, neither is exported. With `http/protobuf` the code appends `/v1/metrics` or `/v1/traces`.
     OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: Full OTLP/HTTP URL for metrics. Overrides the path built from `OTEL_EXPORTER_OTLP_ENDPOINT`.
     OTEL_EXPORTER_OTLP_METRICS_PROTOCOL: Use `grpc` or `http/protobuf` for metrics only. Overrides `OTEL_EXPORTER_OTLP_PROTOCOL`.
-    OTEL_EXPORTER_OTLP_PROTOCOL: Export protocol for metrics and spans, `grpc` or `http/protobuf`. Unset means `grpc`. Other values fall back to `grpc` with a warning.
+    OTEL_EXPORTER_OTLP_PROTOCOL: Export protocol for metrics and spans, `grpc` or `http/protobuf`. Unset means `grpc`. Other values fall back to `grpc` with a warning. `opentelemetry-instrument` reads it too, and Compose sets `grpc` when it is unset.
     OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: Full OTLP/HTTP URL for spans. Overrides the path built from `OTEL_EXPORTER_OTLP_ENDPOINT`.
     OTEL_EXPORTER_OTLP_TRACES_PROTOCOL: Use `grpc` or `http/protobuf` for spans only. Overrides `OTEL_EXPORTER_OTLP_PROTOCOL`.
     OTEL_METRIC_EXPORT_INTERVAL: Metric export interval in milliseconds.
@@ -126,7 +125,7 @@ routes:
 
 metrics:
   intro: |
-    All metrics go through the helpers in `common/lib/metrics.py`. They publish only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and always through the OTLP gRPC exporter. `OTEL_METRIC_EXPORT_INTERVAL` sets the export interval. Metrics from OpenTelemetry auto-instrumentation are not listed.
+    All metrics go through the helpers in `common/lib/metrics.py`. They publish only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. The OTLP exporter uses `grpc`, the default, or `http/protobuf`, as `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` or `OTEL_EXPORTER_OTLP_PROTOCOL` says. `OTEL_METRIC_EXPORT_INTERVAL` sets the export interval. Metrics from OpenTelemetry auto-instrumentation are not listed.
   entries:
     conserver.api.count_vcons_enqueued: vCons the API added to an ingress list. Attributes are `ingress_list` and `source`, which is `new`, `external`, `reingress` or `dlq_reprocess`.
     conserver.dlq.count: vCons moved to a dead letter queue, ingress or storage. Attribute is `queue_name`.

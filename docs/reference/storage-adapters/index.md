@@ -80,7 +80,7 @@ The API imports adapters too. On a Redis miss it walks every entry under `storag
 
 ## Learn the rule for option defaults
 
-`Storage.__init__` runs `storage.get("options", module.default_options)`. An `options` block replaces `default_options`. It does not merge with it. A key you leave out of the block keeps its default only when the adapter handles that itself.
+With no `options` key, or a bare `options:` key, `Storage.__init__` passes the module's `default_options`, or an empty dict if the module defines none. An `options` block replaces `default_options`. It does not merge with it. A key you leave out of the block keeps its default only when the adapter handles that itself.
 
 | Adapters | What happens to a key left out of `options` |
 |---|---|

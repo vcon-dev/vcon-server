@@ -68,7 +68,7 @@ links:
         text_location: body.text
 ```
 
-Give each link the `options` it needs. A link with no `options` key receives `None` instead of its defaults, and [most modules then raise](../reference/links/index.md#declare-a-link-in-a-chain).
+Give each link the `options` it needs. A link with no `options` key, or a bare `options:` key, receives an empty mapping and runs on its `default_options`. A link that needs a setting with no default [still fails without it](../reference/links/index.md#declare-a-link-in-a-chain).
 
 ## Follow the run order
 
@@ -335,7 +335,7 @@ Tracers run for every link in every chain, from the top-level `tracers` key. A `
 | Symptom | Check |
 |---|---|
 | Nothing runs | The list name matches the submission. Another chain defined later may own the list. Worker logs may show `No ingress lists configured` |
-| Every vCon reaches the DLQ | An empty `tracers` key, a missing `links` key, a link with no `options`, or a name missing from `links` |
+| Every vCon reaches the DLQ | An empty `tracers` key, a missing `links` key, a link missing a required option, or a name missing from `links` |
 | No storage or egress output | A link halted the chain. Look for `halted chain processing` in the logs |
 | A change has no effect | [Reload timing](yaml-configuration.md#plan-for-reloads) differs by section |
 | Links report a missing vCon | The body expired while the id waited |

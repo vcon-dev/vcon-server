@@ -17,7 +17,7 @@ flowchart TB
         NOOP["No metrics published"]
         PROV["MeterProvider per process<br/>service.instance.id is host-pid-pid"]
         READ["PeriodicExportingMetricReader<br/>tick is OTEL_METRIC_<br/>EXPORT_INTERVAL,<br/>default 5000 ms"]
-        GRPC["OTLPMetricExporter, gRPC only"]
+        EXP["OTLPMetricExporter<br/>gRPC, or http/protobuf by<br/>OTEL_EXPORTER_OTLP_PROTOCOL"]
     end
 
     subgraph traces ["Trace path"]
@@ -52,8 +52,8 @@ flowchart TB
     GATE -->|"no"| NOOP
     GATE -->|"yes, first call in each pid"| PROV
     PROV --> READ
-    READ --> GRPC
-    GRPC -->|"metrics"| OTLP
+    READ --> EXP
+    EXP -->|"metrics"| OTLP
 
     API -->|"store_context_async before enqueue"| CTX
     WRK -->|"store_context_sync for egress lists"| CTX

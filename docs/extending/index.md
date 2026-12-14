@@ -48,7 +48,7 @@ options = {**default_options, **(opts or {})}
     uv run pytest conserver/links/my_link
     ```
 
-4. Register the module in `config.yml`, with `options` set:
+4. Register the module in `config.yml`:
 
     ```yaml
     links:

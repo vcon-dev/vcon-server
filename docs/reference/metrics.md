@@ -5,7 +5,7 @@
 !!! note "Generated page"
     `scripts/docs/gen_metrics.py` builds this page from the code. Text that needs a person lives in `scripts/docs/descriptions.yml`. Edit that file, not this page.
 
-All metrics go through the helpers in `common/lib/metrics.py`. They publish only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and always through the OTLP gRPC exporter. `OTEL_METRIC_EXPORT_INTERVAL` sets the export interval. Metrics from OpenTelemetry auto-instrumentation are not listed.
+All metrics go through the helpers in `common/lib/metrics.py`. They publish only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. The OTLP exporter uses `grpc`, the default, or `http/protobuf`, as `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` or `OTEL_EXPORTER_OTLP_PROTOCOL` says. `OTEL_METRIC_EXPORT_INTERVAL` sets the export interval. Metrics from OpenTelemetry auto-instrumentation are not listed.
 
 The code emits 63 metric names.
 

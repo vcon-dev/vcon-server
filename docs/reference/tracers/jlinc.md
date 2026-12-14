@@ -25,7 +25,7 @@ tracers:
 
 The server runs every entry under the top-level `tracers:` key for every chain. A `tracers:` list inside a chain, as the comments in `example_config.yml` suggest, is not read.
 
-The `options` block is required. The conserver passes `tracer.get("options")` straight to `run`, so `default_options` never applies and a tracer with no options raises `TypeError`. A `pip_name` key is ignored with a warning, as for links.
+Set the `options` block. With no `options` key, or a bare `options:` key, the conserver passes the tracer's `default_options`, which have empty API keys. An `options` block replaces `default_options` and is not merged with it, so a key you leave out of the block has no default. A `pip_name` key is ignored with a warning, as for links.
 
 ## Set the options
 
@@ -41,7 +41,7 @@ The `options` block is required. The conserver passes `tracer.get("options")` st
 | `dlq_vcon_on_error` | boolean | `false` | Read by the conserver. See [Handle a failure](#handle-a-failure) |
 
 !!! warning "Set hash_event_data explicitly"
-    The default of `true` does not apply to a key left out of `options`. Without the key, hashing is off and the full vCon goes to the JLINC server.
+    The default of `true` does not apply to a key left out of an `options` block. Without the key, hashing is off and the full vCon goes to the JLINC server.
 
 ## Follow an event
 
