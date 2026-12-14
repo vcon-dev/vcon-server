@@ -53,6 +53,7 @@ from vcon.vcon import Vcon as _LibVcon
 from vcon.validation import extensions_in_use as _extensions_in_use
 from vcon.validation import validate_vcon_dict
 
+import settings
 from lib.logging_utils import init_logger
 
 __all__ = [
@@ -216,12 +217,13 @@ class Vcon(_LibVcon):
         ``vcon: "0.0.1"``, which the write path stores as 0.4.0, so a new vCon
         is not 0.5.0 before the customer's stored vCons are. ``created_at`` is
         now a valid timestamp; the previous class wrote the UTC offset twice.
+        The uuid8's custom bits hash ``settings.VCON_UUID8_DOMAIN``.
         """
         if isinstance(created_at, datetime):
             created_at = created_at.isoformat()
         return cls(
             {
-                "uuid": cls.uuid8_domain_name("strolid.com"),
+                "uuid": cls.uuid8_domain_name(settings.VCON_UUID8_DOMAIN),
                 "vcon": "0.0.1",
                 "created_at": created_at or datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
                 "redacted": {},

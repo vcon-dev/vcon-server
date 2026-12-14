@@ -1,10 +1,12 @@
 """lib.server_vcon: the server's Vcon is vcon-lib's Vcon, with 0.4.0 kept as 0.4.0."""
 
 import copy
+import importlib.util
 import json
 
 import pytest
 
+import settings
 import vcon
 from lib import server_vcon
 from lib.server_vcon import Vcon
@@ -67,6 +69,38 @@ def test_an_add_on_link_can_build_a_new_vcon_with_dict_parties():
     v.add_tag(tag_name="attempt_log", tag_value="2026-11-25")
     assert v.vcon == "0.0.1" and "sessions" not in v.vcon_dict
     assert v.parties == [{"tel": "+15551230001"}] and v.get_tag("attempt_log") == "2026-11-25"
+
+
+def _fresh_settings():
+    """A new copy of common/settings.py, read from the current environment."""
+    spec = importlib.util.spec_from_file_location("settings_copy", settings.__file__)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _domain_bits(uuid_str):
+    # The last group is the low 48 bits of the domain hash; time, version and
+    # variant never reach it.
+    return uuid_str.rsplit("-", 1)[-1]
+
+
+def test_build_new_hashes_conserver_io_when_vcon_uuid8_domain_is_unset(monkeypatch):
+    monkeypatch.delenv("VCON_UUID8_DOMAIN", raising=False)
+    domain = _fresh_settings().VCON_UUID8_DOMAIN
+    assert domain == "conserver.io"
+    monkeypatch.setattr(settings, "VCON_UUID8_DOMAIN", domain)
+    assert _domain_bits(Vcon.build_new().uuid) == _domain_bits(Vcon.uuid8_domain_name("conserver.io"))
+
+
+def test_build_new_hashes_vcon_uuid8_domain_when_it_is_set(monkeypatch):
+    monkeypatch.setenv("VCON_UUID8_DOMAIN", "example.org")
+    domain = _fresh_settings().VCON_UUID8_DOMAIN
+    assert domain == "example.org"
+    monkeypatch.setattr(settings, "VCON_UUID8_DOMAIN", domain)
+    bits = _domain_bits(Vcon.build_new().uuid)
+    assert bits == _domain_bits(Vcon.uuid8_domain_name("example.org"))
+    assert bits != _domain_bits(Vcon.uuid8_domain_name("conserver.io"))
 
 
 def test_lib_version_is_at_least_1_0_6():

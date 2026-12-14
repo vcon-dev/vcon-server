@@ -83,6 +83,7 @@ environment:
     VCON_SORTED_SET_NAME: Name of the Redis sorted set that orders vCons by timestamp.
     VCON_STORAGE: PostgreSQL connection string. When set, `api/api.py` defines a Peewee model on it, but no code uses that model.
     VCON_STORAGE_FALLBACK_ENABLED: When true, a Redis miss in `VconRedis.get_vcon` tries the configured storage backends and caches the first hit back in Redis. `true`, `1` and `yes` count as true, in any case.
+    VCON_UUID8_DOMAIN: Domain whose SHA-1 hash fills the uuid8 bits of each vCon that `Vcon.build_new` creates. A deployment that wants new vCon uuids to keep the domain bits they had before sets this to the domain it used before.
     WEVIATE_API_KEY: Read into `settings`, but no code uses that setting. The spelling is the one in the code.
     WEVIATE_HOST: Read into `settings`, but no code uses that setting. The spelling is the one in the code.
 

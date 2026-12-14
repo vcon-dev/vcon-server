@@ -11,7 +11,7 @@ A default of `none` means the read returns nothing when the variable is unset. `
 
 Each process reads these values when it starts, so restart it after a change. For help choosing values, see the [environment guide](../configuration/environment-variables.md).
 
-The code reads 44 variables.
+The code reads 45 variables.
 
 | Variable | Default | Type | Read in | Description |
 |---|---|---|---|---|
@@ -57,6 +57,7 @@ The code reads 44 variables.
 | `VCON_SORTED_SET_NAME` | `vcons` | string | `common/settings.py` | Name of the Redis sorted set that orders vCons by timestamp. |
 | `VCON_STORAGE` | `""` | string | `common/settings.py` | PostgreSQL connection string. When set, `api/api.py` defines a Peewee model on it, but no code uses that model. |
 | `VCON_STORAGE_FALLBACK_ENABLED` | `true` | boolean | `common/settings.py` | When true, a Redis miss in `VconRedis.get_vcon` tries the configured storage backends and caches the first hit back in Redis. `true`, `1` and `yes` count as true, in any case. |
+| `VCON_UUID8_DOMAIN` | `conserver.io` | string | `common/settings.py` | Domain whose SHA-1 hash fills the uuid8 bits of each vCon that `Vcon.build_new` creates. A deployment that wants new vCon uuids to keep the domain bits they had before sets this to the domain it used before. |
 | `WEVIATE_API_KEY` | none | string | `common/settings.py` | Read into `settings`, but no code uses that setting. The spelling is the one in the code. |
 | `WEVIATE_HOST` | `localhost:8000` | string | `common/settings.py` | Read into `settings`, but no code uses that setting. The spelling is the one in the code. |
 

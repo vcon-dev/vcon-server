@@ -55,6 +55,11 @@ VCON_CONTEXT_EXPIRY = int(os.getenv("VCON_CONTEXT_EXPIRY", 86400))
 # Set to 0 to disable DLQ expiry (vCons will persist indefinitely).
 VCON_DLQ_EXPIRY = int(os.getenv("VCON_DLQ_EXPIRY", 604800))
 
+# Domain whose SHA-1 fills the custom bits of the uuid8 that Vcon.build_new
+# gives a new vCon. A deployment that wants new uuids to keep the domain bits
+# they had before sets this to the domain it used then.
+VCON_UUID8_DOMAIN = os.getenv("VCON_UUID8_DOMAIN", "conserver.io")
+
 CONSERVER_CONFIG_FILE = os.getenv("CONSERVER_CONFIG_FILE", "./example_config.yml")
 API_ROOT_PATH = os.getenv("API_ROOT_PATH", "/api")
 
