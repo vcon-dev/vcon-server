@@ -4,9 +4,19 @@ on:
   pull_request:
   push:
     branches: [ main ]
+  # Republish the site by hand: gh workflow run docs.yml --ref main
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# Runs on main share one "pages" group, so deploys go out one at a time and in
+# push order. A run queued behind another is replaced by a newer one, and a run
+# in progress is never cancelled. Pull request runs get a group of their own
+# and never wait.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('docs-pr-{0}', github.run_id) || 'pages' }}
+  cancel-in-progress: false
 
 jobs:
   check:
@@ -32,20 +42,18 @@ jobs:
           PUPPETEER_CONFIG: ${{ runner.temp }}/puppeteer.json
         run: bash scripts/docs/check.sh
 
-  deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  # Build and upload in one job and deploy in another, as GitHub's Pages
+  # templates do. deploy-pages can miss an artifact uploaded seconds earlier in
+  # the same job, and re-running a failed deploy then finds two. A separate
+  # job starts after the upload is visible, and a re-run of it reuses this
+  # job's single artifact.
+  build:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: check
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
+      pages: read
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
@@ -66,6 +74,18 @@ jobs:
         with:
           path: site
 
+  # Skipped whenever build is skipped, so it only runs on main.
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

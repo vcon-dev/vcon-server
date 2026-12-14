@@ -113,6 +113,8 @@ It runs the generators, renders every diagram and builds the site with `--strict
 NO_MKDOCS_2_WARNING=1 uvx --with mkdocs-material mkdocs build --strict -d /tmp/vcon-site
 ```
 
+A push to `main` runs the check again and publishes the site to [GitHub Pages](https://vcon-dev.github.io/vcon-server/). To republish without a new commit, run the `Docs` workflow by hand from the Actions tab, or run `gh workflow run docs.yml --ref main`.
+
 Follow these rules:
 
 - Take every claim from the code. Old docs drift.
