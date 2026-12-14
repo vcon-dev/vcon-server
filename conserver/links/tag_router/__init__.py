@@ -7,23 +7,26 @@ from vcon import Vcon
 logger = init_logger(__name__)
 
 default_options = {
-    # Dictionary mapping tags to target Redis lists
-    # e.g., {"important": "important_vcons", "urgent": "urgent_vcons"}
+    # Dictionary mapping tags to target Redis lists. A key without a colon
+    # matches the tag name; a key with a colon matches name and value.
+    # e.g., {"important": "important_vcons", "escalate:yes": "escalated_vcons"}
     "tag_routes": {},
     # Whether to continue normal processing after routing
     "forward_original": True,
 }
 
+
 def run(vcon_uuid, link_name, opts=default_options):
     """Tag Router link that routes vCons to different Redis lists based on tags in attachments.
-    
+
     Args:
         vcon_uuid: UUID of the vCon to process
         link_name: Name of this link instance
         opts: Link options containing:
-            tag_routes: Dictionary mapping tags to target Redis lists
+            tag_routes: Dictionary mapping a tag name ("escalate") or a full
+                "name:value" tag ("escalate:yes") to a target Redis list
             forward_original: Whether to continue normal processing after routing
-            
+
     Returns:
         vcon_uuid if the vCon should continue normal processing, None otherwise
     """
@@ -46,8 +49,8 @@ def run(vcon_uuid, link_name, opts=default_options):
         logger.warning(f"No tag routes configured for {link_name}, skipping")
         return vcon_uuid
 
-    # Collect tag names from every tags attachment on the vCon.
-    tag_names = []
+    # Collect (name, value) pairs from every tags attachment on the vCon.
+    tags = []
     for attachment in vcon.attachments:
         # Handle only plural "tags" format. Spec 0.4.0 renamed the
         # identifier from ``type`` to ``purpose`` — match either so old
@@ -59,46 +62,55 @@ def run(vcon_uuid, link_name, opts=default_options):
         # normalizer (encoding=json) still presents as a list/dict here.
         body = Vcon.decoded_body(attachment)
         if isinstance(body, list):
-            # Each entry is a "name:value" string; we only route on name.
+            # Each entry is a "name:value" string. Split on the first colon
+            # only, so a value may itself contain colons.
             for tag_str in body:
                 if isinstance(tag_str, str) and ":" in tag_str:
-                    tag_name = tag_str.split(":", 1)[0]
+                    tag_name, tag_value = tag_str.split(":", 1)
                     if tag_name:
-                        tag_names.append(tag_name)
+                        tags.append((tag_name, tag_value))
         elif isinstance(body, dict):
-            # Dict-shaped tags attachment — keys are the tag names.
-            for tag_name in body.keys():
+            # Dict-shaped tags attachment — keys are the tag names. Values
+            # are rendered the way Vcon.add_tag flattens a dict body.
+            for tag_name, tag_value in body.items():
                 if tag_name:
-                    tag_names.append(tag_name)
+                    tags.append((tag_name, str(tag_value)))
 
-    if not tag_names:
+    if not tags:
         logger.debug(f"No tags found in vCon {vcon_uuid}")
         return vcon_uuid if opts.get("forward_original") else None
 
     attrs = {"link.name": link_name}
+    tag_routes = opts["tag_routes"]
 
-    # Route the vCon to the configured Redis lists by tag name.
+    # A route key without a colon matches on the tag name, so "escalate"
+    # catches every escalate tag. A key with a colon matches the full tag,
+    # so "escalate:yes" catches only that value. Each target list gets the
+    # vCon at most once, however many tags or keys point at it.
     queue = VconQueue()
-    routed = False
-    for tag_name in tag_names:
-        if tag_name in opts["tag_routes"]:
-            target_list = opts["tag_routes"][tag_name]
-            logger.info(f"Routing vCon {vcon_uuid} to list '{target_list}' based on tag '{tag_name}'")
+    enqueued = []
+    for tag_name, tag_value in tags:
+        full_tag = f"{tag_name}:{tag_value}"
+        for route_key in (tag_name, full_tag):
+            if route_key not in tag_routes:
+                continue
+            target_list = tag_routes[route_key]
+            if target_list in enqueued:
+                logger.debug(f"vCon {vcon_uuid} already routed to list '{target_list}', skipping tag '{full_tag}'")
+                continue
+            logger.info(f"Routing vCon {vcon_uuid} to list '{target_list}' based on tag '{full_tag}'")
             # Push the vCon UUID to the target Redis list
             queue.enqueue(target_list, vcon_uuid)
             increment_counter(
                 "conserver.link.tag_router.routes_matched",
                 attributes={**attrs, "route": target_list},
             )
-            routed = True
-        else:
-            logger.debug(f"No route configured for tag '{tag_name}'")
-
-    if routed:
+            enqueued.append(target_list)
+    if enqueued:
         increment_counter("conserver.link.tag_router.routed_count", attributes=attrs)
         logger.info(f"Successfully routed vCon {vcon_uuid} based on tags")
     else:
         logger.info(f"No applicable routes found for vCon {vcon_uuid}")
-    
+
     # Return based on forward_original setting
     return vcon_uuid if opts.get("forward_original") else None

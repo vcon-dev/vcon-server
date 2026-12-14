@@ -113,7 +113,7 @@ Put `sampler` and `jq_link` ahead of transcription and analysis. A vCon they sto
 
 ## Route vCons by tag
 
-`tag_router` pushes the id to other lists and takes `tag_routes`, a map of tag name to list name. It reads tags that an earlier link wrote, so place it after them.
+`tag_router` pushes the id to other lists and takes `tag_routes`, a map of tag name, or full `name:value` tag, to list name. It reads tags that an earlier link wrote, so place it after them.
 
 ```yaml
 links:

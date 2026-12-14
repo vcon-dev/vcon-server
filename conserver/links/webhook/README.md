@@ -7,10 +7,10 @@ The Webhook link is a specialized plugin that sends vCon objects to configured w
 ## Features
 
 - Send vCon objects to multiple webhook URLs
-- Configurable authentication headers
-- API token support
+- Configurable request headers, such as an Authorization header
+- Request timeout per URL
+- Response status check that sends failed posts to the dead letter queue
 - JSON payload formatting
-- Response logging
 - Integrates with vCon processing chains
 
 ## Configuration Options
@@ -18,24 +18,29 @@ The Webhook link is a specialized plugin that sends vCon objects to configured w
 ```python
 default_options = {
     "webhook-urls": ["https://example.com/webhook"],  # List of webhook URLs to send vCons to
-    "auth_header": "Bearer your-auth-token",          # Authorization header value
-    "api_token": "your-api-token"                     # API token for x-conserver-api-token header
+    "headers": {                                      # Request headers sent with every post
+        "Authorization": "Bearer your-auth-token",
+        "x-conserver-api-token": "your-api-token",
+    },
+    "timeout": 30,                                    # Seconds to wait for each URL
+    "fail_on_http_error": True,                       # Raise on a reply outside 2xx
 }
 ```
 
 ### Options Description
 
-- `webhook-urls`: A list of URLs where vCon data will be sent. The link will attempt to send the vCon to each URL in the list.
-- `auth_header`: The value for the Authorization header in the webhook requests.
-- `api_token`: The value for the x-conserver-api-token header in the webhook requests.
+- `webhook-urls`: A list of URLs where vCon data will be sent. The link posts to each URL in order.
+- `headers`: A dictionary of request headers sent with every post.
+- `timeout`: Seconds to wait for each URL to connect and to send each part of its reply. Default 30. It is passed to `requests.post`, so a slow or hung endpoint no longer holds the worker thread indefinitely.
+- `fail_on_http_error`: Default `true`. A reply outside 2xx raises, so the vCon goes to the dead letter queue. Set it to `false` to log the reply and carry on, as the link did before this option existed.
 
 ## Usage
 
 The link processes vCons by:
 1. Retrieving the vCon from Redis
 2. Converting the vCon to a JSON dictionary
-3. Sending POST requests to each configured webhook URL
-4. Logging the response from each webhook
+3. Sending POST requests to each configured webhook URL, with the configured timeout
+4. Checking the status of each reply
 5. Continuing normal processing by returning the vCon UUID
 
 ## Request Format
@@ -43,17 +48,18 @@ The link processes vCons by:
 The webhook requests include:
 - HTTP Method: POST
 - Content-Type: application/json
-- Headers:
-  - Authorization: Configured auth_header value
-  - x-conserver-api-token: Configured api_token value
+- Headers: the configured `headers`
 - Body: JSON representation of the vCon object
 
 ## Error Handling
 
-- Logs debug information about the webhook process
-- Logs response status codes and text from webhook endpoints
-- Continues processing even if some webhook requests fail
-- Maintains vCon processing chain by returning the vCon UUID
+- A connection error or a timeout raises. The remaining URLs are not tried and the vCon goes to the dead letter queue. `conserver.link.webhook.post_failures` counts these.
+- A reply outside 2xx is logged and counted in `conserver.link.webhook.http_errors`. With `fail_on_http_error` true, the default, it raises `requests.HTTPError` and the vCon goes to the dead letter queue. With it false, the link moves on to the next URL.
+- Reprocessing from the dead letter queue posts again to every URL, including those that already succeeded.
+
+### Behaviour change
+
+Before `fail_on_http_error` existed, a 4xx or 5xx reply was only logged and the vCon carried on down the chain, so a rejected post counted as delivered. The default now raises. A deployment that relies on the old behaviour should set `fail_on_http_error: false`.
 
 ## Dependencies
 

@@ -555,3 +555,230 @@ def test_tag_router_matches_spec_current_purpose_key(mock_vcon_redis, mock_redis
 
     mock_redis.rpush.assert_called_once_with("important_list", "test-uuid-purpose")
     assert result == "test-uuid-purpose"
+
+
+# ---------------------------------------------------------------------------
+# Routing on tag value. A tag_routes key without a colon matches the tag name;
+# a key with a colon matches the full "name:value" tag. Each target list gets
+# the vCon at most once.
+# ---------------------------------------------------------------------------
+
+
+def _tagged_vcon(uuid, body, key="purpose"):
+    return Vcon(
+        {
+            "uuid": uuid,
+            "vcon": "0.4.0",
+            "parties": [],
+            "dialog": [],
+            "analysis": [],
+            "attachments": [
+                {key: "tags", "body": json.dumps(body), "encoding": "json"},
+            ],
+            "redacted": {},
+        }
+    )
+
+
+def _run_with(mock_vcon_redis, vcon, tag_routes, forward_original=True):
+    mock_instance = MagicMock()
+    mock_instance.get_vcon.return_value = vcon
+    mock_vcon_redis.return_value = mock_instance
+    return run(
+        vcon.uuid,
+        "test-link",
+        {"tag_routes": tag_routes, "forward_original": forward_original},
+    )
+
+
+@pytest.mark.parametrize("value", ["yes", "no"])
+def test_name_only_key_routes_every_value(mock_vcon_redis, mock_redis, value):
+    vcon = _tagged_vcon("uuid-name-only", [f"escalate:{value}"])
+
+    result = _run_with(mock_vcon_redis, vcon, {"escalate": "escalate_list"})
+
+    mock_redis.rpush.assert_called_once_with("escalate_list", "uuid-name-only")
+    assert result == "uuid-name-only"
+
+
+def test_name_value_key_routes_matching_value(mock_vcon_redis, mock_redis):
+    vcon = _tagged_vcon("uuid-yes", ["escalate:yes"])
+
+    _run_with(mock_vcon_redis, vcon, {"escalate:yes": "escalated_list"})
+
+    mock_redis.rpush.assert_called_once_with("escalated_list", "uuid-yes")
+
+
+def test_name_value_key_ignores_other_value(mock_vcon_redis, mock_redis):
+    vcon = _tagged_vcon("uuid-no", ["escalate:no"])
+
+    result = _run_with(mock_vcon_redis, vcon, {"escalate:yes": "escalated_list"})
+
+    mock_redis.rpush.assert_not_called()
+    assert result == "uuid-no"
+
+
+def test_name_value_keys_split_by_value(mock_vcon_redis, mock_redis):
+    routes = {"escalate:yes": "escalated_list", "escalate:no": "routine_list"}
+
+    _run_with(mock_vcon_redis, _tagged_vcon("uuid-yes", ["escalate:yes"]), routes)
+    _run_with(mock_vcon_redis, _tagged_vcon("uuid-no", ["escalate:no"]), routes)
+
+    assert mock_redis.rpush.call_args_list == [
+        (("escalated_list", "uuid-yes"),),
+        (("routine_list", "uuid-no"),),
+    ]
+
+
+def test_name_value_key_does_not_match_name_only(mock_vcon_redis, mock_redis):
+    # "escalate:" is a name with an empty value; "escalate:yes" must not match it.
+    vcon = _tagged_vcon("uuid-empty", ["escalate:"])
+
+    _run_with(mock_vcon_redis, vcon, {"escalate:yes": "escalated_list"})
+
+    mock_redis.rpush.assert_not_called()
+
+
+def test_value_containing_colons(mock_vcon_redis, mock_redis):
+    vcon = _tagged_vcon("uuid-colons", ["callback:sip:agent@example.test:5060"])
+
+    _run_with(
+        mock_vcon_redis,
+        vcon,
+        {
+            "callback:sip:agent@example.test:5060": "callback_list",
+            "callback:sip": "wrong_list",
+        },
+    )
+
+    mock_redis.rpush.assert_called_once_with("callback_list", "uuid-colons")
+
+
+def test_legacy_type_key_routes_on_value(mock_vcon_redis, mock_redis):
+    vcon = _tagged_vcon("uuid-legacy", ["escalate:yes"], key="type")
+
+    _run_with(mock_vcon_redis, vcon, {"escalate:yes": "escalated_list"})
+
+    mock_redis.rpush.assert_called_once_with("escalated_list", "uuid-legacy")
+
+
+@pytest.mark.parametrize(
+    "routes, expected",
+    [
+        ({"escalate": "escalate_list"}, ["escalate_list"]),
+        ({"escalate:yes": "escalated_list"}, ["escalated_list"]),
+        ({"escalate:no": "routine_list"}, []),
+        ({"priority:1": "priority_list"}, ["priority_list"]),
+    ],
+)
+def test_dict_body_matches_name_and_value(
+    mock_vcon_redis, mock_redis, routes, expected
+):
+    vcon = _tagged_vcon("uuid-dict", {"escalate": "yes", "priority": 1})
+
+    _run_with(mock_vcon_redis, vcon, routes)
+
+    assert [c.args[0] for c in mock_redis.rpush.call_args_list] == expected
+
+
+def test_dict_body_not_stringified(mock_vcon_redis, mock_redis):
+    vcon = Vcon(
+        {
+            "uuid": "uuid-dict-raw",
+            "vcon": "0.4.0",
+            "parties": [],
+            "dialog": [],
+            "analysis": [],
+            "attachments": [{"purpose": "tags", "body": {"escalate": "yes"}}],
+            "redacted": {},
+        }
+    )
+
+    _run_with(mock_vcon_redis, vcon, {"escalate:yes": "escalated_list"})
+
+    mock_redis.rpush.assert_called_once_with("escalated_list", "uuid-dict-raw")
+
+
+@patch("links.tag_router.increment_counter")
+def test_same_target_from_several_tags_enqueued_once(
+    mock_counter, mock_vcon_redis, mock_redis
+):
+    vcon = _tagged_vcon("uuid-dupe", ["department:sales", "department:support"])
+
+    _run_with(mock_vcon_redis, vcon, {"department": "department_list"})
+
+    mock_redis.rpush.assert_called_once_with("department_list", "uuid-dupe")
+    matched = [
+        c
+        for c in mock_counter.call_args_list
+        if c.args[0] == "conserver.link.tag_router.routes_matched"
+    ]
+    assert len(matched) == 1
+
+
+def test_name_and_name_value_keys_to_same_target_enqueued_once(
+    mock_vcon_redis, mock_redis
+):
+    vcon = _tagged_vcon("uuid-both", ["escalate:yes"])
+
+    _run_with(
+        mock_vcon_redis,
+        vcon,
+        {"escalate": "escalate_list", "escalate:yes": "escalate_list"},
+    )
+
+    mock_redis.rpush.assert_called_once_with("escalate_list", "uuid-both")
+
+
+def test_different_tags_to_same_target_enqueued_once(mock_vcon_redis, mock_redis):
+    vcon = _tagged_vcon("uuid-shared", ["urgent:true", "escalate:yes"])
+
+    _run_with(
+        mock_vcon_redis,
+        vcon,
+        {"urgent": "priority_list", "escalate:yes": "priority_list"},
+    )
+
+    mock_redis.rpush.assert_called_once_with("priority_list", "uuid-shared")
+
+
+def test_duplicate_across_attachments_enqueued_once(mock_vcon_redis, mock_redis):
+    vcon = Vcon(
+        {
+            "uuid": "uuid-two-attachments",
+            "vcon": "0.4.0",
+            "parties": [],
+            "dialog": [],
+            "analysis": [],
+            "attachments": [
+                {
+                    "purpose": "tags",
+                    "body": json.dumps(["escalate:yes"]),
+                    "encoding": "json",
+                },
+                {"type": "tags", "body": {"escalate": "yes"}},
+            ],
+            "redacted": {},
+        }
+    )
+
+    _run_with(mock_vcon_redis, vcon, {"escalate:yes": "escalated_list"})
+
+    mock_redis.rpush.assert_called_once_with("escalated_list", "uuid-two-attachments")
+
+
+def test_name_and_name_value_keys_to_different_targets(mock_vcon_redis, mock_redis):
+    vcon = _tagged_vcon("uuid-split", ["escalate:yes"])
+
+    result = _run_with(
+        mock_vcon_redis,
+        vcon,
+        {"escalate": "all_escalations", "escalate:yes": "escalated_list"},
+        forward_original=False,
+    )
+
+    assert [c.args[0] for c in mock_redis.rpush.call_args_list] == [
+        "all_escalations",
+        "escalated_list",
+    ]
+    assert result is None
