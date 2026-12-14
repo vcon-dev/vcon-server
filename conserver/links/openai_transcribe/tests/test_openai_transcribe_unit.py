@@ -13,7 +13,6 @@ from .. import (
     transcribe_openai,
 )
 
-
 MODULE = run.__module__
 RAW_TRANSCRIBE = getattr(transcribe_openai, "__wrapped__", transcribe_openai)
 
@@ -106,9 +105,12 @@ def test_get_audio_duration_reraises_probe_error():
 def test_find_silence_split_points_prefers_silence_and_falls_back_to_target():
     fake_audio = FakeAudio(25_000)
 
-    with patch(f"{MODULE}.AudioSegment.from_file", return_value=fake_audio), patch(
-        f"{MODULE}.detect_nonsilent",
-        return_value=[[2_000, 8_000], [10_000, 14_000], [18_000, 23_000]],
+    with (
+        patch(f"{MODULE}.AudioSegment.from_file", return_value=fake_audio),
+        patch(
+            f"{MODULE}.detect_nonsilent",
+            return_value=[[2_000, 8_000], [10_000, 14_000], [18_000, 23_000]],
+        ),
     ):
         result = find_silence_split_points("/tmp/audio.wav", max_duration=10)
 
@@ -119,8 +121,9 @@ def test_find_silence_split_points_returns_empty_for_short_audio_and_errors():
     with patch(f"{MODULE}.AudioSegment.from_file", return_value=FakeAudio(4_000)):
         assert find_silence_split_points("/tmp/audio.wav", max_duration=10) == []
 
-    with patch(f"{MODULE}.AudioSegment.from_file", return_value=FakeAudio(12_000)), patch(
-        f"{MODULE}.detect_nonsilent", return_value=[]
+    with (
+        patch(f"{MODULE}.AudioSegment.from_file", return_value=FakeAudio(12_000)),
+        patch(f"{MODULE}.detect_nonsilent", return_value=[]),
     ):
         assert find_silence_split_points("/tmp/audio.wav", max_duration=10) == []
 
@@ -136,9 +139,11 @@ def test_split_audio_file_returns_original_when_audio_is_under_limit():
 def test_split_audio_file_uses_time_based_chunking_when_silence_is_disabled():
     fake_audio = FakeAudio(12_000)
 
-    with patch(f"{MODULE}.get_audio_duration", return_value=12), patch(
-        f"{MODULE}.tempfile.mkdtemp", return_value="/tmp/chunks"
-    ), patch(f"{MODULE}.AudioSegment.from_file", return_value=fake_audio):
+    with (
+        patch(f"{MODULE}.get_audio_duration", return_value=12),
+        patch(f"{MODULE}.tempfile.mkdtemp", return_value="/tmp/chunks"),
+        patch(f"{MODULE}.AudioSegment.from_file", return_value=fake_audio),
+    ):
         result = split_audio_file(
             "/tmp/audio.wav",
             max_duration=5,
@@ -157,10 +162,11 @@ def test_split_audio_file_uses_time_based_chunking_when_silence_is_disabled():
 def test_split_audio_file_uses_detected_silence_split_points():
     fake_audio = FakeAudio(8_000)
 
-    with patch(f"{MODULE}.get_audio_duration", return_value=8), patch(
-        f"{MODULE}.find_silence_split_points", return_value=[3500]
-    ), patch(f"{MODULE}.tempfile.mkdtemp", return_value="/tmp/chunks"), patch(
-        f"{MODULE}.AudioSegment.from_file", return_value=fake_audio
+    with (
+        patch(f"{MODULE}.get_audio_duration", return_value=8),
+        patch(f"{MODULE}.find_silence_split_points", return_value=[3500]),
+        patch(f"{MODULE}.tempfile.mkdtemp", return_value="/tmp/chunks"),
+        patch(f"{MODULE}.AudioSegment.from_file", return_value=fake_audio),
     ):
         result = split_audio_file("/tmp/audio.wav", max_duration=5, opts={"use_silence_chunking": True})
 
@@ -197,13 +203,15 @@ def test_transcribe_openai_uses_header_filename_and_tracks_usage():
     )
     temp_context, temp_file = make_tempfile("/tmp/original.mp4")
 
-    with patch(f"{MODULE}.get_openai_client", return_value=client), patch(
-        f"{MODULE}.requests.get", return_value=response
-    ), patch(f"{MODULE}.tempfile.NamedTemporaryFile", return_value=temp_context), patch(
-        f"{MODULE}.split_audio_file", return_value=["/tmp/chunk_1.mp3"]
-    ), patch("builtins.open", mock_open(read_data=b"chunk")), patch(
-        f"{MODULE}.os.unlink"
-    ) as mock_unlink, patch(f"{MODULE}.send_ai_usage_data_for_tracking") as mock_usage:
+    with (
+        patch(f"{MODULE}.get_openai_client", return_value=client),
+        patch(f"{MODULE}.requests.get", return_value=response),
+        patch(f"{MODULE}.tempfile.NamedTemporaryFile", return_value=temp_context),
+        patch(f"{MODULE}.split_audio_file", return_value=["/tmp/chunk_1.mp3"]),
+        patch("builtins.open", mock_open(read_data=b"chunk")),
+        patch(f"{MODULE}.os.unlink") as mock_unlink,
+        patch(f"{MODULE}.send_ai_usage_data_for_tracking") as mock_usage,
+    ):
         result = RAW_TRANSCRIBE(
             "https://example.com/audio",
             opts={
@@ -244,30 +252,30 @@ def test_transcribe_openai_falls_back_to_url_filename_and_combines_chunk_results
     response = Mock(headers={}, content=b"audio-bytes")
     temp_context, _temp_file = make_tempfile("/tmp/original.wav")
 
-    with patch(f"{MODULE}.get_openai_client", return_value=client), patch(
-        f"{MODULE}.requests.get", return_value=response
-    ), patch(f"{MODULE}.tempfile.NamedTemporaryFile", return_value=temp_context) as mock_tempfile, patch(
-        f"{MODULE}.split_audio_file", return_value=["/tmp/chunks/a.mp3", "/tmp/chunks/b.mp3"]
-    ), patch("builtins.open", mock_open(read_data=b"chunk")), patch(
-        f"{MODULE}.os.unlink"
-    ) as mock_unlink, patch(f"{MODULE}.os.rmdir") as mock_rmdir, patch(
-        f"{MODULE}.send_ai_usage_data_for_tracking"
-    ) as mock_usage:
+    with (
+        patch(f"{MODULE}.get_openai_client", return_value=client),
+        patch(f"{MODULE}.requests.get", return_value=response),
+        patch(f"{MODULE}.tempfile.NamedTemporaryFile", return_value=temp_context) as mock_tempfile,
+        patch(f"{MODULE}.split_audio_file", return_value=["/tmp/chunks/a.mp3", "/tmp/chunks/b.mp3"]),
+        patch("builtins.open", mock_open(read_data=b"chunk")),
+        patch(f"{MODULE}.os.unlink") as mock_unlink,
+        patch(f"{MODULE}.os.rmdir") as mock_rmdir,
+        patch(f"{MODULE}.send_ai_usage_data_for_tracking") as mock_usage,
+    ):
         result = RAW_TRANSCRIBE("https://example.com/call%20one.wav", opts={"model": "gpt-4o-transcribe"})
 
     assert result["text"] == "hello world"
     assert result["chunked_transcription"]["total_chunks"] == 2
     mock_tempfile.assert_called_once_with(delete=False, suffix=".wav")
-    mock_unlink.assert_has_calls(
-        [call("/tmp/original.wav"), call("/tmp/chunks/a.mp3"), call("/tmp/chunks/b.mp3")]
-    )
+    mock_unlink.assert_has_calls([call("/tmp/original.wav"), call("/tmp/chunks/a.mp3"), call("/tmp/chunks/b.mp3")])
     mock_rmdir.assert_called_once_with("/tmp/chunks")
     mock_usage.assert_not_called()
 
 
 def test_transcribe_openai_reraises_failures():
-    with patch(f"{MODULE}.get_openai_client", return_value=Mock()), patch(
-        f"{MODULE}.requests.get", side_effect=RuntimeError("download failed")
+    with (
+        patch(f"{MODULE}.get_openai_client", return_value=Mock()),
+        patch(f"{MODULE}.requests.get", side_effect=RuntimeError("download failed")),
     ):
         with pytest.raises(RuntimeError, match="download failed"):
             RAW_TRANSCRIBE("https://example.com/audio")
@@ -287,13 +295,17 @@ def test_run_skips_irrelevant_dialogs_and_redacts_sensitive_opts():
     )
     redis_client = Mock(get_vcon=Mock(return_value=fake_vcon), store_vcon=Mock())
 
-    with patch(f"{MODULE}.VconRedis", return_value=redis_client), patch(
-        f"{MODULE}.transcribe_openai",
-        side_effect=[
-            {"text": "missing duration result", "usage": {"input_tokens": 1, "output_tokens": 1}},
-            {"text": "new result", "usage": {"input_tokens": 2, "output_tokens": 1}},
-        ],
-    ) as mock_transcribe, patch(f"{MODULE}.record_histogram") as mock_histogram:
+    with (
+        patch(f"{MODULE}.VconRedis", return_value=redis_client),
+        patch(
+            f"{MODULE}.transcribe_openai",
+            side_effect=[
+                {"text": "missing duration result", "usage": {"input_tokens": 1, "output_tokens": 1}},
+                {"text": "new result", "usage": {"input_tokens": 2, "output_tokens": 1}},
+            ],
+        ) as mock_transcribe,
+        patch(f"{MODULE}.record_histogram") as mock_histogram,
+    ):
         result = run(
             "vc-1",
             "openai-link",
@@ -330,9 +342,11 @@ def test_run_increments_counter_and_breaks_when_no_transcription_is_generated():
     fake_vcon = FakeVcon(dialogs=[{"type": "recording", "duration": 10, "url": "https://example.com/audio.mp3"}])
     redis_client = Mock(get_vcon=Mock(return_value=fake_vcon), store_vcon=Mock())
 
-    with patch(f"{MODULE}.VconRedis", return_value=redis_client), patch(
-        f"{MODULE}.transcribe_openai", return_value=None
-    ) as mock_transcribe, patch(f"{MODULE}.increment_counter") as mock_counter:
+    with (
+        patch(f"{MODULE}.VconRedis", return_value=redis_client),
+        patch(f"{MODULE}.transcribe_openai", return_value=None) as mock_transcribe,
+        patch(f"{MODULE}.increment_counter") as mock_counter,
+    ):
         result = run("vc-1", "openai-link")
 
     assert result == "vc-1"
@@ -349,9 +363,11 @@ def test_run_increments_counter_and_reraises_transcription_errors():
     fake_vcon = FakeVcon(dialogs=[{"type": "recording", "duration": 10, "url": "https://example.com/audio.mp3"}])
     redis_client = Mock(get_vcon=Mock(return_value=fake_vcon), store_vcon=Mock())
 
-    with patch(f"{MODULE}.VconRedis", return_value=redis_client), patch(
-        f"{MODULE}.transcribe_openai", side_effect=RuntimeError("boom")
-    ), patch(f"{MODULE}.increment_counter") as mock_counter:
+    with (
+        patch(f"{MODULE}.VconRedis", return_value=redis_client),
+        patch(f"{MODULE}.transcribe_openai", side_effect=RuntimeError("boom")),
+        patch(f"{MODULE}.increment_counter") as mock_counter,
+    ):
         with pytest.raises(RuntimeError, match="boom"):
             run("vc-1", "openai-link")
 

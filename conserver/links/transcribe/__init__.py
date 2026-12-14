@@ -129,9 +129,7 @@ def run(
     else:
         vendor_options = merged.get("vendor_options") or {}
 
-    logger.info(
-        "transcribe: vendor=%s vcon=%s link=%s", vendor, vcon_uuid, link_name
-    )
+    logger.info("transcribe: vendor=%s vcon=%s link=%s", vendor, vcon_uuid, link_name)
 
     if vendor == "whisper_builtin":
         return _whisper_builtin_run(vcon_uuid, link_name, vendor_options)
@@ -139,8 +137,7 @@ def run(
     module_path = _VENDOR_MODULES.get(vendor)
     if module_path is None:
         raise ValueError(
-            f"transcribe: unknown vendor {vendor!r}. "
-            f"Supported: {sorted(['whisper_builtin', *_VENDOR_MODULES])}"
+            f"transcribe: unknown vendor {vendor!r}. " f"Supported: {sorted(['whisper_builtin', *_VENDOR_MODULES])}"
         )
 
     vendor_module = importlib.import_module(module_path)
