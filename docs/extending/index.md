@@ -9,7 +9,7 @@ You extend the server by writing Python modules and naming them in `config.yml`.
 | Link | Change, filter or route a vCon in a chain | `run(vcon_uuid, link_name, opts)` | `conserver/links/<name>/` | [Creating links](creating-links.md) |
 | Storage adapter | Keep vCons in a backend | `save(vcon_uuid, opts)`, with optional `get` and `delete` | `common/storage/<name>/` | [Creating storage adapters](creating-storage-adapters.md) |
 | Tracer | Report each chain step elsewhere | `run(in_vcon_uuid, out_vcon_uuid, tracer_name, links, link_index, opts)` | `conserver/tracers/<name>/` | [Creating tracers](creating-tracers.md) |
-| External package | Ship a link or tracer outside the repo | As above, plus `pip_name` | PyPI or Git | [Dynamic modules](dynamic-modules.md) |
+| External package | Ship a link or tracer outside the repo | As above | A package installed in the image, or a directory on `PYTHONPATH` | [Dynamic modules](dynamic-modules.md) |
 
 [Chains, links and storage](../concepts/chains-links-storage.md) explains how these fit into a run.
 

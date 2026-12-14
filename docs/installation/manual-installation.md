@@ -56,7 +56,7 @@ uv venv --seed --python 3.12
 uv sync --group api --group conserver
 ```
 
-`--seed` keeps `pip` in the environment. The server calls `pip` to install [dynamic modules](../extending/dynamic-modules.md), and `uv venv` leaves it out otherwise.
+`--seed` keeps `pip` in the environment, for installing your own [dynamic modules](../extending/dynamic-modules.md) into it. The server itself never runs `pip`.
 
 `uv sync` includes the `dev` group by default, which holds pytest. Add `--no-dev` to leave it out. The other groups in `pyproject.toml` are:
 
@@ -188,7 +188,7 @@ For PyCharm, select the `.venv` interpreter and mark `common`, `conserver` and `
 | `ModuleNotFoundError: No module named 'lib'` or `'settings'` | `PYTHONPATH` is not set | [Set the environment](#set-the-environment) |
 | `ModuleNotFoundError: No module named 'fastapi'` | The `api` group is missing | Run `uv sync --group api --group conserver` |
 | `FileNotFoundError: server/logging_dev.conf doesn't exist` | Sample `LOGGING_CONFIG_FILE` | [Set the environment](#set-the-environment) |
-| `No module named pip` when a module installs | The environment was made without `--seed` | Remove `.venv` and repeat [the install](#install-the-dependencies) |
+| `Module <name>, named by <section> entry <entry>, is not installed` | `config.yml` names a module that is not in the environment | Install the package, or put its directory on `PYTHONPATH`. See [dynamic modules](../extending/dynamic-modules.md) |
 | `Connection refused` on Redis | Redis is down, or the URL is wrong | Run `redis-cli ping` and check `REDIS_URL` |
 | An adapter fails to import | Its package group is missing | See the [storage adapter reference](../reference/storage-adapters/index.md#install-the-adapter-packages) |
 

@@ -25,7 +25,7 @@ tracers:
 
 The server runs every entry under the top-level `tracers:` key for every chain. A `tracers:` list inside a chain, as the comments in `example_config.yml` suggest, is not read.
 
-The `options` block is required. The conserver passes `tracer.get("options")` straight to `run`, so `default_options` never applies and a tracer with no options raises `TypeError`. `pip_name` is accepted here, as for links.
+The `options` block is required. The conserver passes `tracer.get("options")` straight to `run`, so `default_options` never applies and a tracer with no options raises `TypeError`. A `pip_name` key is ignored with a warning, as for links.
 
 ## Set the options
 

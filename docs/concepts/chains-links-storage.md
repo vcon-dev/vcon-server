@@ -79,7 +79,7 @@ Bundled links live in `conserver/links/` and load as `links.<name>`. They read a
 
 The [link reference](../reference/links/index.md) has the full list, including deprecated modules. The vendor transcription modules are deprecated: the worker reroutes `links.openai_transcribe`, `links.groq_whisper`, `links.hugging_face_whisper` and `links.deepgram_link` through `links.transcribe` and logs a warning. New chains should use `links.transcribe` with a `vendor` option.
 
-To write your own, see [Creating Links](../extending/creating-links.md). [Dynamic Modules](../extending/dynamic-modules.md) covers modules installed from outside the repo.
+To write your own, see [Creating Links](../extending/creating-links.md). [Dynamic Modules](../extending/dynamic-modules.md) covers modules from outside the repo.
 
 ## Save to storage backends
 

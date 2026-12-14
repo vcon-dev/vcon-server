@@ -1,80 +1,87 @@
 # Load dynamic modules
 
-The conserver can import a link or tracer from outside the repo, and install it with `pip` if it is missing. This page shows how to configure that and when to avoid it.
+The conserver can run a link or tracer whose code lives outside the repo, as long as the module is already importable in the worker's environment. The conserver never installs packages at run time. This page shows how to put a module in place, how to configure it, and what happens when it is missing.
 
 ## Add a module to the configuration
 
-Give a link or tracer a `module` to import and a `pip_name` to install.
+Give a link or tracer the `module` to import.
 
 ```yaml
 links:
-  pypi_link:
+  packaged_link:
     module: custom_link_package.main
-    pip_name: custom-link-package==1.2.3
     options:
       setting: value
 
-  git_link:
-    module: git_link.processor
-    pip_name: git+https://github.com/username/repo.git@v1.2.3
-    options:
-      setting: value
+tracers:
+  packaged_tracer:
+    module: custom_tracer
+    options: {}
 ```
 
-`pip_name` defaults to `module`. It accepts any single requirement that `pip install` accepts, including a branch or tag after `@`.
-
-Use the `imports` section to load a module when each worker starts, rather than when a vCon first reaches it:
+Use the `imports` section to load a module when each worker starts, rather than when a vCon first reaches it. A missing module then stops the worker at startup instead of failing vCons one at a time.
 
 ```yaml
 imports:
   custom_utility:
     module: custom_utils
-    pip_name: custom-utils-package
-  requests_import:
-    module: requests
   legacy_module: some.legacy.module   # Older form: the module name alone
 ```
 
-See [YAML configuration](../configuration/yaml-configuration.md#import-extra-modules) for the section itself.
-
-Storage adapters do not use this. The server imports them by name and ignores `pip_name`, so their packages must already be installed.
-
-## Learn the loading rules
-
-1. The conserver tries to import `module`.
-2. If that raises `ModuleNotFoundError`, it runs `python -m pip install <pip_name>` and imports again.
-3. It keeps the module for the life of the process.
-
-Each worker process does this for itself.
-
-| Fact | Effect |
-|---|---|
-| `pip` runs only when the import fails | Changing a pinned version does not upgrade a module that is already installed |
-| The install lands in the running environment | A new container starts without it and installs it again |
-| A failure in `imports` raises | The worker stops at startup |
-| A failure for a link raises when a vCon reaches it | That vCon moves to the dead letter queue |
-| `pip_name` is passed as one argument, with no shell | `${VAR}` is not expanded, and extra flags such as `--index-url` do not work |
-
-`pip` must exist in the environment. The published images include it. For a manual install, create the environment with `uv venv --seed`, as in [Install from source](../installation/manual-installation.md#install-the-dependencies).
+See [YAML configuration](../configuration/yaml-configuration.md#import-extra-modules) for the section itself. Storage adapters load the same way, by module name.
 
 ## Bake modules into an image
 
-For production, install modules at build time. A deployment then needs no network access to a package index at runtime, and every worker has the same version.
+Install the package when you build the image. Every worker then has the same version, and a deployment needs no access to a package index at run time.
 
 ```dockerfile
 FROM public.ecr.aws/r4g1k2s3/vcon-dev/vcon-server-conserver:<version>
 RUN pip install custom-link-package==1.2.3
 ```
 
-Keep `module` in the configuration and leave out `pip_name`.
+The published images keep `pip` in `/opt/venv` for this.
+
+## Mount a module on the path
+
+A package directory in a folder on the worker's `PYTHONPATH` imports by name, with no install. The images put `/app/` first on `PYTHONPATH`, and the Compose file mounts the repo at `/app`. A directory `my_link/` with an `__init__.py` at the repo root therefore loads as `module: my_link`.
+
+Mounted code is not versioned with the image, so record which commit of it each deployment runs.
+
+## Learn the loading rules
+
+1. The conserver imports `module` the first time an entry needs it: at worker startup for `imports`, and when a vCon reaches it for a link or tracer.
+2. It keeps the module for the life of the process. Each worker process does this for itself.
+3. If the import fails, the worker logs one error line that names the module and the config entry, and installs nothing. When a module the entry's module imports is missing, the line names that one. For any other error raised while the module imports, such as a syntax error, it gives the error's own message.
+
+```text
+Module custom_link_package.main, named by links entry packaged_link, is not installed. The conserver does not install packages at run time: install it in the image or put it on the PYTHONPATH
+Module custom_link_package.main, named by links entry packaged_link, cannot be imported: it needs requests, which is not installed
+```
+
+| Entry | Effect of a missing module |
+|---|---|
+| `imports` | The worker exits at startup. A single worker takes the conserver process with it. With `CONSERVER_WORKERS` above 1, the main process restarts the worker every 5 seconds, and it fails and logs the line again each time |
+| Link | The vCon moves to the dead letter queue, as does every later vCon that reaches the link, until the module is installed |
+| Tracer | The same as any tracer error. See [Handle a tracer failure](creating-tracers.md#handle-a-tracer-failure) |
+
+A typo in `module`, or a private package left out of the image, therefore fails loudly. It cannot pull a package of the same name from a public index.
+
+## Remove `pip_name` from older configurations
+
+Earlier versions ran `pip install` for a missing module, using the entry's `pip_name` or the module name. That key is now ignored. A configuration that still has it loads, and each worker logs one warning per entry, the first time it uses the entry:
+
+```text
+links entry packaged_link sets pip_name custom-link-package==1.2.3, which is ignored: the conserver does not install packages at run time
+```
+
+Before you upgrade, check that every module the configuration names imports in the new image without a network install. Then install each package [in the image](#bake-modules-into-an-image) and delete the `pip_name` keys.
 
 ## Reach a private package
 
-The server does not expand environment variables in `config.yml` or in `pip_name`. Give `pip` its credentials through its own channels:
+Give `pip` its credentials at build time, through its own channels, and keep them out of the image layers:
 
-- For a private index, set `PIP_INDEX_URL` in the conserver's environment.
-- For a private Git repo, use `git+ssh://git@github.com/org/repo.git` with a key in the container, or a Git credential helper.
-- A token written into `pip_name` works, but it sits in plain text in `config.yml` and comes back from `GET /config`.
+- For a private index, pass `PIP_INDEX_URL` to `pip` from a BuildKit secret mount.
+- For a private Git repo, install `git+ssh://git@github.com/org/repo.git@v1.2.3` in a `RUN --mount=type=ssh` step.
 
 ## Package a module
 
@@ -136,10 +143,10 @@ Publish the package the way your project publishes everything else, ideally from
 
 Dynamic modules run with the same access as the conserver. That covers Redis, every vCon and all credentials in `config.yml`.
 
-- Pin every `pip_name` to a version or tag.
+- Pin every package you install in the image to a version or tag.
 - Read the code of a module before you add it, and scan its dependencies in your own CI.
-- Install from sources you trust, and prefer [an image you built](#bake-modules-into-an-image).
-- Protect global API keys. `POST /config` rewrites the configuration, and a worker that rereads it can then install what a new `pip_name` names.
+- Install from sources you trust.
+- Protect global API keys. `POST /config` rewrites the configuration, and a worker that rereads it can run any module the image holds.
 
 ## Handle a missing dependency
 
@@ -162,8 +169,5 @@ Run these in the conserver container.
 | Is it installed | `pip list \| grep my-package` |
 | Does it import | `python -c "import my_module; print(my_module)"` |
 | Are there conflicts | `pip check` |
-| Reinstall it | `pip install --force-reinstall my-package` |
 
-The conserver log shows `Module <name> not found, attempting to install <pip_name>`, then either success or the `pip` error.
-
-`No module named pip` means the environment was created without `--seed`.
+The conserver log names the module and the config entry that could not load it. Fix it in the image or on the path, then restart the conserver. Installing into a running container does not survive the next container start.

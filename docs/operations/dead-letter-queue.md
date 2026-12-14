@@ -83,7 +83,7 @@ A failure can arrive late. A transcription link that keeps failing takes about a
 | Invalid API key | Wrong or expired key | Update the credentials |
 | Timeout | Slow external service | Fix the service or raise the link's timeout, if it has one |
 | JSON decode error | Malformed vCon | Fix the vCon data |
-| Module not found | Missing dependency | Install the module |
+| Module not found | The link's module, or a package it imports, is not in the image | Install it in the image. The conserver does not install modules at run time |
 
 ## Replay the queue
 

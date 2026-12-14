@@ -67,22 +67,18 @@ A key works only for its own list. With `ingress_auth` empty, or the list missin
 
 ## Import extra modules
 
-`imports` loads modules when each worker starts. A module that is missing is installed with `pip`, and an import that still fails stops the worker.
+`imports` loads modules when each worker starts. Each module must already be installed. The worker logs a missing one by name and stops, and it never installs packages.
 
 ```yaml
 imports:
   custom_utility:
     module: custom_utils
-    pip_name: custom-utils-package
-  github_helper:
-    module: github_helper
-    pip_name: git+https://github.com/username/helper-repo.git
   requests_import:
     module: requests
   legacy_module: some.legacy.module
 ```
 
-`pip_name` defaults to the module name. A plain string is the older form and names the module alone. See [dynamic modules](../extending/dynamic-modules.md).
+A plain string is the older form and names the module alone. A `pip_name` key, which older versions used to install a missing module, is ignored with a warning. See [dynamic modules](../extending/dynamic-modules.md).
 
 ## Add processing links
 
@@ -92,7 +88,7 @@ A link entry has a name of your choice and these keys:
 |---|---|---|
 | `module` | Yes | Python module with a `run` function, such as `links.tag` |
 | `options` | In practice | Mapping passed to the link |
-| `pip_name` | No | Package to install when the module is missing |
+| `pip_name` | No | Ignored, with a warning. Older versions installed this package when the module was missing |
 
 ```yaml
 links:
@@ -156,7 +152,7 @@ storages:
 
 With no `options` key, the adapter gets its `default_options`. With the key, it gets exactly that mapping, and the server does not merge in the defaults. Check the adapter's reference page for the options it requires.
 
-Storage modules load with a plain import, so `pip_name` has no effect here. List a storage package under `imports`, or install it in the image. The API process does not run `imports`, and it loads the same adapters to read vCons, so an image install covers both.
+Storage modules load with a plain import, like every other module, so the package must already be installed. The API process loads the same adapters to read vCons, so install the package in both the conserver and API images.
 
 The [storage adapter reference](../reference/storage-adapters/index.md) lists each adapter.
 

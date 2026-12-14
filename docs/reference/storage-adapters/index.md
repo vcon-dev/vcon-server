@@ -26,7 +26,7 @@ chains:
     enabled: 1
 ```
 
-`Storage` reads only `module` and `options`. It imports the module with `importlib` and does not install packages, so the `pip_name` key that links and tracers accept has no effect here.
+`Storage` reads only `module` and `options`. It imports the module with `importlib` and does not install packages, so the adapter's package must already be installed.
 
 The config file is parsed with `yaml.safe_load`. The server does not expand `${VAR}` references, so a value written that way reaches the adapter as literal text. Write the real value, or render the file before the server reads it.
 

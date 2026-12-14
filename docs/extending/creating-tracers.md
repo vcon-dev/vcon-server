@@ -93,7 +93,7 @@ tracers:
 
 Always write `options`, even as `options: {}`. The error handler in `conserver/main.py` reads it, so a failing tracer with no options raises a second error that stops the chain.
 
-`pip_name` works here as it does for links. See [Dynamic modules](dynamic-modules.md).
+A tracer from outside the repo loads as a link does, from a module that is already installed. See [Dynamic modules](dynamic-modules.md).
 
 ## Handle a tracer failure
 
