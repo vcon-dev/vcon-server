@@ -14,8 +14,6 @@ import logging
 import multiprocessing
 import os
 import signal
-import subprocess
-import sys
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait
 from typing import Dict, List, Optional, TypedDict
@@ -107,48 +105,113 @@ def signal_handler(signum: int, frame: Optional[object]) -> None:
                 pass
 
 
-def import_or_install(module_name: str, pip_name: Optional[str] = None) -> object:
-    """Import a module, installing it via pip if not found.
-
-    Args:
-        module_name: The name of the module to import
-        pip_name: Optional pip package name (defaults to module_name)
-
-    Returns:
-        The imported module
-
-    Raises:
-        Exception: If module installation or import fails
-    """
-    if pip_name is None:
-        pip_name = module_name
-
-    try:
-        return importlib.import_module(module_name)
-    except ModuleNotFoundError:
-        logger.info(
-            "Module %s not found, attempting to install %s", module_name, pip_name
-        )
-        try:
-            subprocess.check_call([sys.executable, "-m", "pip", "install", pip_name])
-            logger.info("Successfully installed %s", pip_name)
-            return importlib.import_module(module_name)
-        except subprocess.CalledProcessError as e:
-            logger.error("Failed to install %s: %s", pip_name, str(e))
-            raise
-        except Exception as e:
-            logger.error(
-                "Error importing %s after installation: %s", module_name, str(e)
-            )
-            raise
-
-
 # Register signal handlers for graceful shutdown
 signal.signal(signal.SIGTERM, signal_handler)
 signal.signal(signal.SIGINT, signal_handler)
 
 init_error_tracker()
 imported_modules: Dict[str, object] = {}
+# (section, entry name) pairs whose ignored pip_name has been logged, so each logs once per process.
+_pip_name_warned: set[tuple[str, str]] = set()
+
+
+def load_module(section: str, entry_name: str, module_name: str, pip_name: Optional[str] = None) -> object:
+    """Return the module a config entry names, importing it on first use.
+
+    The conserver never installs packages at run time. A module that cannot be
+    imported, for any reason, fails here with one error line naming the module
+    and the config entry, and the exception propagates: for a link the vCon goes
+    to the dead letter queue, and for an ``imports`` entry the worker stops.
+    ``pip_name`` is accepted so older configurations still load, but it is only
+    logged, once per entry, when the entry is first used.
+
+    Args:
+        section: The config section that holds the entry: ``links``, ``tracers`` or ``imports``
+        entry_name: The entry's name in that section
+        module_name: The module to import
+        pip_name: The entry's ``pip_name``, if it has one
+
+    Returns:
+        The imported module
+
+    Raises:
+        ImportError: If the module cannot be imported. ``ModuleNotFoundError`` when it,
+            or a module it imports, is not installed
+        Exception: Whatever else the module raises while it is imported
+    """
+    if pip_name is not None and (section, entry_name) not in _pip_name_warned:
+        _pip_name_warned.add((section, entry_name))
+        logger.warning(
+            "%s entry %s sets pip_name %s, which is ignored: the conserver does not install packages at run time",
+            section,
+            entry_name,
+            pip_name,
+        )
+    if module_name in imported_modules:
+        return imported_modules[module_name]
+    logger.debug("Importing module %s for %s entry %s", module_name, section, entry_name)
+    try:
+        module = importlib.import_module(module_name)
+    except ImportError as e:
+        missing = e.name if isinstance(e, ModuleNotFoundError) else None
+        if missing and (missing == module_name or module_name.startswith(missing + ".")):
+            logger.error(
+                "Module %s, named by %s entry %s, is not installed. The conserver does not install packages "
+                "at run time: install it in the image or put it on the PYTHONPATH",
+                module_name,
+                section,
+                entry_name,
+            )
+        elif missing:
+            logger.error(
+                "Module %s, named by %s entry %s, cannot be imported: it needs %s, which is not installed",
+                module_name,
+                section,
+                entry_name,
+                missing,
+            )
+        else:
+            logger.error(
+                "Module %s, named by %s entry %s, cannot be imported: %s",
+                module_name,
+                section,
+                entry_name,
+                e,
+            )
+        raise
+    except Exception as e:
+        logger.error(
+            "Module %s, named by %s entry %s, failed while importing: %s",
+            module_name,
+            section,
+            entry_name,
+            e,
+            exc_info=True,
+        )
+        raise
+    imported_modules[module_name] = module
+    return module
+
+
+def load_imports(imports: Dict[str, object], worker_name: str) -> None:
+    """Import every module in the config's ``imports`` section, and raise on the first that fails.
+
+    An entry is either a dict with ``module`` and an optional ``pip_name``, or, in the
+    older form, a string that names the module alone.
+    """
+    for import_name, import_config in imports.items():
+        if isinstance(import_config, str):
+            module_name, pip_name = import_config, None
+        elif isinstance(import_config, dict):
+            module_name, pip_name = import_config.get("module"), import_config.get("pip_name")
+        else:
+            module_name, pip_name = None, None
+        if not module_name:
+            logger.error("[%s] imports entry %s names no module", worker_name, import_name)
+            raise ValueError(f"imports entry {import_name} names no module")
+        # load_module logs any failure, naming the module and the entry, and re-raises it
+        load_module("imports", import_name, module_name, pip_name)
+        logger.debug("[%s] Imported module %s", worker_name, module_name)
 
 
 # Legacy vendor-specific transcription link modules are kept on disk for
@@ -510,11 +573,7 @@ class VconChainRequest:
                     tracer_started = time.time()
                     logger.info("Processing tracer %s for vCon: %s", tracer_name, self.vcon_id)
                     tracer_module_name = tracer["module"]
-                    if tracer_module_name not in imported_modules:
-                        logger.debug("Importing module %s for tracer %s", tracer_module_name, tracer_name)
-                        tracer_pip_name = tracer.get("pip_name")  # Optional pip package name from config
-                        imported_modules[tracer_module_name] = import_or_install(tracer_module_name, tracer_pip_name)
-                    tracer_module = imported_modules[tracer_module_name]
+                    tracer_module = load_module("tracers", tracer_name, tracer_module_name, tracer.get("pip_name"))
                     tracer_module.run(in_vcon_uuid, out_vcon_uuid, tracer_name, links, link_index, tracer_options)
                     tracer_processing_time = round(time.time() - tracer_started, 3)
                     logger.info(
@@ -570,11 +629,7 @@ class VconChainRequest:
             module_name, options = _resolve_link_module_and_options(
                 raw_module_name, raw_options
             )
-            if module_name not in imported_modules:
-                logger.debug("Importing module %s for link %s", module_name, link_name)
-                pip_name = link.get("pip_name")  # Optional pip package name from config
-                imported_modules[module_name] = import_or_install(module_name, pip_name)
-            module = imported_modules[module_name]
+            module = load_module("links", link_name, module_name, link.get("pip_name"))
 
             # Extract parties for the after_link hook (tel + mailto from vCon parties array).
             parties = []
@@ -832,28 +887,7 @@ def _worker_loop_inner(worker_id: int) -> None:
     imports = config.get("imports", {})
     if imports:
         logger.info("[%s] Loading %d required modules", worker_name, len(imports))
-        for import_name, import_config in imports.items():
-            try:
-                # Support both old string format and new dict format
-                if isinstance(import_config, str):
-                    module_name = import_config
-                    pip_name = None
-                else:
-                    module_name = import_config["module"]
-                    pip_name = import_config.get("pip_name")
-                
-                if module_name not in imported_modules:
-                    imported_modules[module_name] = import_or_install(module_name, pip_name)
-                    logger.debug("[%s] Imported module %s", worker_name, module_name)
-            except Exception as e:
-                logger.error(
-                    "[%s] Failed to import module %s: %s",
-                    worker_name,
-                    module_name,
-                    str(e),
-                    exc_info=True
-                )
-                raise
+        load_imports(imports, worker_name)
 
     vcon_concurrency = get_vcon_concurrency()
     executor: Optional[ThreadPoolExecutor] = None
