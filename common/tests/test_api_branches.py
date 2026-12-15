@@ -176,13 +176,15 @@ async def test_get_vcons_uuids_uses_date_filters_and_strips_prefix(redis_async):
 
 @pytest.mark.asyncio
 async def test_get_vcon_egress_pops_multiple_items_and_handles_errors(redis_async):
-    redis_async.rpop.side_effect = ["one", None, "two"]
+    # Filled with RPUSH by ConserverQueue.enqueue, oldest first
+    queue = ["one", "two"]
+    redis_async.lpop.side_effect = lambda _name: queue.pop(0) if queue else None
 
     response = await api.get_vcon_egress("egress", limit=3)
 
     assert json.loads(response.body) == ["one", "two"]
 
-    redis_async.rpop.side_effect = RuntimeError("redis down")
+    redis_async.lpop.side_effect = RuntimeError("redis down")
     with pytest.raises(api.HTTPException, match="Failed to pop from egress list"):
         await api.get_vcon_egress("egress", limit=1)
 

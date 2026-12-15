@@ -38,7 +38,7 @@ flowchart TD
     handle -- "save" --> backends
     handle -- "RPUSH on failed save" --> sdlq
     dlq -- "LPOP" --> dlqapi
-    egress -- "RPOP" --> egressapi
+    egress -- "LPOP" --> egressapi
     egress -. "same name as an ingress list" .-> ingress
     sdlq -- "LRANGE, LREM on success" --> sdlqapi
     sdlqapi -- "save" --> backends
