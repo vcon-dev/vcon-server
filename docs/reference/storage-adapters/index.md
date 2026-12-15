@@ -44,7 +44,7 @@ The config file is parsed with `yaml.safe_load`. The server does not expand `${V
 | [redis_storage](redis_storage.md) | `storage.redis_storage` | Yes | Yes | No | Storage DLQ |
 | [s3](s3.md) | `storage.s3` | Yes | Yes | Yes | Storage DLQ |
 | [scitt](scitt.md) | `storage.scitt` | Yes | No | No | Storage DLQ |
-| [sftp](sftp.md) | `storage.sftp` | Fails, see page | Wrong vCon possible, see page | No | Storage DLQ |
+| [sftp](sftp.md) | `storage.sftp` | Yes | Yes, slow with many files, see page | No | Storage DLQ |
 | [spaceandtime](spaceandtime.md) | `storage.spaceandtime` | Fails, see page | Yes | No | Logged only |
 | [utopia](utopia.md) | `storage.utopia` | Yes | No | Yes | Storage DLQ |
 | [vcon_mcp](vcon_mcp.md) | `storage.vcon_mcp` | Yes | Yes | Yes | Storage DLQ |
@@ -162,7 +162,7 @@ A vCon missing from Redis is read from adapters on the paths below. Both walk `C
 | `VconRedis._load_from_storage` | Links, adapters, tracers | Logged, next backend tried | Honoured |
 | `sync_vcon_from_storage` in `api/api.py` | API read routes and `POST /vcon/ingress` | Not caught in the function. The read routes return a plain `500`, and `POST /vcon/ingress` returns `Failed to add to ingress list` | Not read |
 
-Order matters. `milvus` returns a partial record and `sftp` can return a different vCon, and neither path can tell. Put adapters that hold the full vCon first under `storages:`.
+Order matters. `milvus` returns a partial record, and the fallback can't tell. Put adapters that hold the full vCon first under `storages:`.
 
 ## Delete a vCon from storage
 
