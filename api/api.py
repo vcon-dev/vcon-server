@@ -968,8 +968,8 @@ _ENCRYPTED_VCON_REQUEST_BODY = {
                 "description": (
                     "An encrypted vCon: a General JWE JSON Serialization "
                     "(draft-ietf-vcon-vcon-core-05 section 6.3, RFC 7516 section 7.2.1). "
-                    "alg and enc are each in the protected header, in unprotected or in the "
-                    "header of every recipient."
+                    "enc is in the protected header or in unprotected. alg is in one of those "
+                    "or in the header of every recipient."
                 ),
                 "required": ["ciphertext", "iv", "tag", "recipients", "unprotected"],
                 "properties": {

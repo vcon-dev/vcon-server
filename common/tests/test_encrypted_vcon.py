@@ -21,16 +21,19 @@ import base64
 import copy
 import functools
 import gzip
+import io
 import json
 import logging
 import os
 import time
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import api
 import pytest
+from botocore.exceptions import ClientError
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -133,13 +136,6 @@ def enc_in_unprotected_alg_in_protected(uuid=UUID):
     return _handmade_jwe({"alg": "RSA-OAEP"}, _unprotected(uuid, enc="A256GCM"))
 
 
-def alg_and_enc_in_each_recipient_header(uuid=UUID):
-    """Nothing in ``protected`` or ``unprotected``: every recipient ``header`` carries alg and enc."""
-    body = _handmade_jwe(None, _unprotected(uuid))
-    body["recipients"][0]["header"] = {"alg": "RSA-OAEP", "enc": "A256GCM"}
-    return body
-
-
 def direct_key_agreement(uuid=UUID):
     """ECDH-ES direct key agreement: the JWE Encrypted Key is empty, so there is no ``encrypted_key``."""
     body = _joserfc_jwe({"alg": "ECDH-ES", "enc": "A256GCM"}, _unprotected(uuid), [({}, _ec_key())])
@@ -167,7 +163,6 @@ VALID = {
         alg_and_enc_in_unprotected,
         alg_in_each_recipient_header,
         enc_in_unprotected_alg_in_protected,
-        alg_and_enc_in_each_recipient_header,
         direct_key_agreement,
         direct_key_agreement_alg_in_recipient_header,
         direct_key_agreement_as_joserfc_writes_it,
@@ -352,7 +347,7 @@ def test_valid_shapes_have_no_errors(shape):
 
 def test_the_shapes_cover_each_place_core_05_allows():
     # Guards the vectors themselves: each optional member and each header
-    # location the maintainer named is exercised by at least one of them.
+    # location core-05 section 6.3 allows is exercised by at least one of them.
     def protected(body):
         text = body.get("protected")
         return json.loads(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))) if text else {}
@@ -365,10 +360,8 @@ def test_the_shapes_cover_each_place_core_05_allows():
         "RSA-OAEP",
         "ECDH-ES+A256KW",
     ]
-    assert bodies["alg_and_enc_in_each_recipient_header"]["recipients"][0]["header"] == {
-        "alg": "RSA-OAEP",
-        "enc": "A256GCM",
-    }
+    assert bodies["enc_in_unprotected_alg_in_protected"]["unprotected"]["enc"] == "A256GCM"
+    assert "enc" not in protected(bodies["enc_in_unprotected_alg_in_protected"])
     assert "aad" in bodies["alg_in_each_recipient_header"]
     assert "aad" not in bodies["alg_and_enc_in_protected"]
     assert "header" not in bodies["alg_and_enc_in_protected"]["recipients"][0]
@@ -517,6 +510,17 @@ def test_no_lawful_basis_line_for_an_unsigned_vcon(fake_redis):
     assert not [r for r in records if "lawful basis" in r.getMessage()]
 
 
+def test_create_hook_gets_the_encrypted_dict_and_its_errors_are_swallowed(fake_redis):
+    # api/vcon_hook.py sees what was sent, under the storage key. A hook that fails on a
+    # body without parties or dialog does not fail the request.
+    sent = _encrypted_vcon(uuid=UUID.upper())
+    with patch.object(api.vcon_hook, "on_vcon_created", side_effect=KeyError("parties")) as hook:
+        response = _post_encrypted(copy.deepcopy(sent), "?ingress_lists=a")
+    assert response.status_code == 201, response.text
+    hook.assert_called_once_with(UUID, sent, ["a"])
+    assert fake_redis.docs[f"vcon:{UUID}"] == sent
+
+
 def test_post_encrypted_enqueues_on_requested_ingress_lists(fake_redis):
     response = _post_encrypted(_encrypted_vcon(), "?ingress_lists=a&ingress_lists=b")
     assert response.status_code == 201, response.text
@@ -589,6 +593,11 @@ def test_post_encrypted_refuses_a_wrong_key(fake_redis):
 def _protected(header):
     return _b64(json.dumps(header).encode())
 
+
+ENC_IN_RECIPIENT_HEADER = (
+    "enc must not be in a recipient header: it is the same for all recipients and goes in the "
+    "protected header or in unprotected (core-05 section 6.3)"
+)
 
 MALFORMED = {
     # case: (mutation, member named in loc, text the message must contain)
@@ -664,38 +673,53 @@ MALFORMED = {
     "enc nowhere": (
         lambda b: b.update(protected=_protected({"alg": "RSA-OAEP"})),
         "enc",
-        "enc is required in the protected header, in unprotected or in the header of every recipient",
+        "enc is required in the protected header or in unprotected (core-05 section 6.3)",
     ),
     "enc in protected and unprotected": (
         lambda b: b["unprotected"].update(enc="A256CBC-HS512"),
         "enc",
         "must not be in both",
     ),
-    "enc in protected and a recipient header": (
-        lambda b: b["recipients"][0].update(header={"enc": "A256CBC-HS512"}),
-        "enc",
-        "must not be in both protected and a recipient header",
-    ),
-    "enc in only some recipient headers": (
+    # core-05 section 6.3 puts enc in the protected header or in unprotected, never in a recipient header.
+    "enc only in a recipient header": (
         lambda b: (
             b.update(protected=_protected({"alg": "RSA-OAEP"})),
-            b.update(recipients=[{"header": {"enc": "A256GCM"}, "encrypted_key": "YQ"}, {"encrypted_key": "Yg"}]),
+            b["recipients"][0].update(header={"enc": "A256CBC-HS512"}),
         ),
         "enc",
-        "header of every recipient",
+        ENC_IN_RECIPIENT_HEADER,
     ),
-    "enc differs between recipients": (
+    "enc and alg only in the recipient header": (
+        lambda b: (b.pop("protected"), b["recipients"][0].update(header={"alg": "RSA-OAEP", "enc": "A256GCM"})),
+        "enc",
+        ENC_IN_RECIPIENT_HEADER,
+    ),
+    "enc in every recipient header, same value": (
         lambda b: (
             b.update(protected=_protected({"alg": "RSA-OAEP"})),
             b.update(
                 recipients=[
                     {"header": {"enc": "A256GCM"}, "encrypted_key": "YQ"},
-                    {"header": {"enc": "A128GCM"}, "encrypted_key": "Yg"},
+                    {"header": {"enc": "A256GCM"}, "encrypted_key": "Yg"},
                 ]
             ),
         ),
         "enc",
-        "enc must be the same for all recipients",
+        ENC_IN_RECIPIENT_HEADER,
+    ),
+    "enc in protected and a recipient header": (
+        lambda b: b["recipients"][0].update(header={"enc": "A256CBC-HS512"}),
+        "enc",
+        ENC_IN_RECIPIENT_HEADER,
+    ),
+    "enc in unprotected and a recipient header": (
+        lambda b: (
+            b.update(protected=_protected({"alg": "RSA-OAEP"})),
+            b["unprotected"].update(enc="A256CBC-HS512"),
+            b["recipients"][0].update(header={"enc": "A256CBC-HS512"}),
+        ),
+        "enc",
+        ENC_IN_RECIPIENT_HEADER,
     ),
     "enc not a string": (
         lambda b: b.update(protected=_protected({"alg": "RSA-OAEP", "enc": 256})),
@@ -1067,6 +1091,16 @@ CHAIN = {
 }
 
 
+def test_chain_still_forwards_an_encrypted_vcon_to_the_egress_lists(chain_env, sync_redis):
+    # Whoever pops the egress list then reads an encrypted body from GET /vcon/{uuid}.
+    main_module, link_module, _, _ = chain_env
+    chain = dict(CHAIN, egress_lists=["downstream", "audit"], storages=[])
+    with patch.object(main_module.queue, "enqueue") as enqueue, patch("main.store_context_sync"):
+        main_module.VconChainRequest(chain, UUID).process()
+    link_module.run.assert_not_called()
+    assert [call.args for call in enqueue.call_args_list] == [("downstream", UUID), ("audit", UUID)]
+
+
 @pytest.mark.parametrize("parallel", [False, True])
 def test_chain_skips_links_and_runs_only_the_storages_that_accept_it(chain_env, sync_redis, stored, parallel):
     main_module, link_module, increment_counter, dead_letter = chain_env
@@ -1214,10 +1248,114 @@ def test_file_storage_enforces_max_file_size_for_encrypted(sync_redis, stored, t
     assert file_storage.get(UUID, _file_opts(tmp_path)) == stored
 
 
+def test_file_storage_keeps_one_file_when_the_encrypted_vcon_is_saved_again(sync_redis, tmp_path):
+    from storage import file as file_storage
+
+    opts = _file_opts(tmp_path)
+    file_storage.save(UUID, opts)
+    later = alg_and_enc_in_unprotected()
+    sync_redis.docs[f"vcon:{UUID}"] = later
+    file_storage.save(UUID, opts)
+    assert [p.name for p in Path(tmp_path).rglob("*") if p.is_file()] == [f"{UUID}.json"]
+    assert file_storage.get(UUID, opts) == later
+    assert file_storage.delete(UUID, opts) is True
+    assert [p for p in Path(tmp_path).rglob("*") if p.is_file()] == []
+
+
+class FakeVconsTable:
+    """Stands in for the peewee model. ``insert(...).on_conflict(update=...).execute()``
+    does what ``INSERT ... ON CONFLICT (id) DO UPDATE SET <update>`` does to a table."""
+
+    id = "id"
+
+    def __init__(self):
+        self.rows = {}
+
+    def insert(self, **row):
+        def execute(update):
+            if row["id"] in self.rows:
+                self.rows[row["id"]].update(update)
+            else:
+                self.rows[row["id"]] = dict(row)
+
+        statement = MagicMock()
+        statement.on_conflict.side_effect = lambda conflict_target, update: MagicMock(execute=lambda: execute(update))
+        return statement
+
+
+def _postgres_save(table, clock):
+    from lib.vcon_redis import VconRedis
+    from storage import postgres as pg_storage
+
+    # tests/storage/test_egress_compat_integration.py imports this module while
+    # lib.vcon_redis is a MagicMock, which leaves a mock VconRedis behind in it.
+    with (
+        patch.object(pg_storage, "VconRedis", VconRedis),
+        patch.object(pg_storage, "get_db_connection", return_value=MagicMock()),
+        patch.object(pg_storage, "create_vcons_model", return_value=table),
+        patch.object(pg_storage, "datetime", MagicMock(now=MagicMock(return_value=clock))),
+    ):
+        pg_storage.save(UUID, {"table_name": "vcons_observed"})
+
+
+def test_postgres_keeps_the_first_created_at_when_the_encrypted_vcon_is_saved_again(sync_redis, stored):
+    # A second chain or a storage DLQ replay saves the same vCon again, later.
+    first, second = datetime(2026, 12, 14, 9, 0, 0), datetime(2026, 12, 16, 17, 30, 0)
+    table = FakeVconsTable()
+    _postgres_save(table, first)
+    assert table.rows[UUID]["created_at"] == first
+    later = alg_and_enc_in_unprotected()
+    sync_redis.docs[f"vcon:{UUID}"] = later
+    _postgres_save(table, second)
+    assert list(table.rows) == [UUID]
+    row = table.rows[UUID]
+    assert row["created_at"] == first
+    assert row["updated_at"] == second
+    assert row["vcon_json"] == later
+    assert row["vcon"] == "encrypted"
+
+
+def test_postgres_still_takes_created_at_from_an_unsigned_vcon_on_every_save(sync_redis):
+    # The unsigned path is as it was: the whole row, created_at included, is the update set.
+    unsigned = dict(_unsigned_vcon(), uuid=UUID)
+    sync_redis.docs[f"vcon:{UUID}"] = unsigned
+    table = FakeVconsTable()
+    _postgres_save(table, datetime(2026, 12, 14, 9, 0, 0))
+    sync_redis.docs[f"vcon:{UUID}"] = dict(unsigned, created_at="2026-10-12T08:00:00Z")
+    _postgres_save(table, datetime(2026, 12, 16, 17, 30, 0))
+    assert table.rows[UUID]["created_at"] == "2026-10-12T08:00:00Z"
+
+
+def test_postgres_upsert_statement_has_no_created_at_in_its_update_for_an_encrypted_vcon(sync_redis):
+    # The statement peewee builds for PostgreSQL from what save() passes it.
+    from lib.vcon_redis import VconRedis
+    from playhouse.postgres_ext import PostgresqlExtDatabase
+    from storage import postgres as pg_storage
+
+    def update_columns(doc):
+        sync_redis.docs[f"vcon:{UUID}"] = doc
+        db = PostgresqlExtDatabase("unused")
+        statements = []
+        no_rows = MagicMock(fetchone=MagicMock(return_value=None))
+        with (
+            patch.object(pg_storage, "VconRedis", VconRedis),
+            patch.object(pg_storage, "get_db_connection", return_value=db),
+            patch.object(db, "create_tables"),
+            patch.object(db, "execute_sql", side_effect=lambda sql, *_, **__: statements.append(sql) or no_rows),
+        ):
+            pg_storage.save(UUID, {"table_name": "vcons_observed"})
+        (statement,) = statements
+        assert 'ON CONFLICT ("id") DO UPDATE SET' in statement
+        update = statement.split("DO UPDATE SET")[1].split("RETURNING")[0]
+        return {assignment.split("=")[0].strip() for assignment in update.split(",")}
+
+    everything = {'"id"', '"uuid"', '"vcon"', '"created_at"', '"updated_at"', '"subject"', '"vcon_json"'}
+    assert update_columns(_encrypted_vcon()) == everything - {'"created_at"'}
+    assert update_columns(dict(_unsigned_vcon(), uuid=UUID)) == everything
+
+
 @pytest.mark.parametrize("egress_version", [None, "0.0.1"])
 def test_postgres_storage_stores_the_encrypted_json_unchanged(sync_redis, stored, egress_version):
-    from datetime import datetime
-
     from lib.vcon_redis import VconRedis
     from storage import postgres as pg_storage
 
@@ -1243,27 +1381,115 @@ def test_postgres_storage_stores_the_encrypted_json_unchanged(sync_redis, stored
     assert model.insert.return_value.on_conflict.call_args.kwargs["update"]["vcon_json"] == stored
 
 
-def test_s3_storage_stores_the_encrypted_vcon_unchanged_dated_by_storage_day(sync_redis, stored):
-    from datetime import datetime, timezone
+class FakeS3:
+    """Dict-backed S3 client double. A missing key raises what botocore raises:
+    ``NoSuchKey``, or ``AccessDenied`` when the credentials may not list the bucket."""
 
+    def __init__(self, missing_code="NoSuchKey"):
+        self.objects = {}
+        self.missing_code = missing_code
+        self.failing_puts = set()
+
+    def put_object(self, Bucket, Key, Body):
+        if Key in self.failing_puts:
+            raise ClientError({"Error": {"Code": "InternalError", "Message": "try again"}}, "PutObject")
+        self.objects[Key] = Body.encode() if isinstance(Body, str) else Body
+
+    def get_object(self, Bucket, Key):
+        if Key not in self.objects:
+            raise ClientError({"Error": {"Code": self.missing_code, "Message": "missing"}}, "GetObject")
+        return {"Body": io.BytesIO(self.objects[Key])}
+
+    def delete_object(self, Bucket, Key):
+        self.objects.pop(Key, None)
+
+
+S3_OPTS = {"aws_bucket": "bkt", "s3_path": "archive"}
+S3_POINTER = f"archive/lookup/{UUID}.txt"
+DAY_1 = datetime(2026, 12, 14, 23, 50, tzinfo=timezone.utc)
+DAY_2 = datetime(2026, 12, 15, 0, 10, tzinfo=timezone.utc)
+S3_OBJECT_DAY_1 = f"archive/2026/12/14/{UUID}.vcon"
+
+
+@contextmanager
+def _s3(client):
     from lib.vcon_redis import VconRedis
     from storage import s3 as s3_storage
 
-    client = MagicMock()
-    # See the postgres test: the module may hold a mock VconRedis.
+    # See _postgres_save: the module may hold a mock VconRedis.
     with (
         patch.object(s3_storage, "VconRedis", VconRedis),
         patch.object(s3_storage, "_create_s3_client", return_value=client),
-        patch("settings.EGRESS_FORMAT_VERSION", "0.0.1"),
     ):
-        s3_storage.save(UUID, {"aws_bucket": "bkt", "s3_path": None})
-    day = datetime.now(timezone.utc).strftime("%Y/%m/%d")
-    puts = {c.kwargs["Key"]: c.kwargs["Body"] for c in client.put_object.call_args_list}
-    body_keys = [k for k in puts if day in k]
-    assert len(body_keys) == 1, list(puts)
-    assert json.loads(puts[body_keys[0]]) == stored
-    lookup = [v for k, v in puts.items() if k not in body_keys]
-    assert lookup == [day.encode()]
+        yield s3_storage
+
+
+def _s3_save(client, day):
+    with _s3(client) as s3_storage, patch.object(s3_storage, "datetime", MagicMock(now=MagicMock(return_value=day))):
+        s3_storage.save(UUID, S3_OPTS)
+
+
+@pytest.mark.parametrize("missing_code", ["NoSuchKey", "AccessDenied"])
+def test_s3_storage_stores_the_encrypted_vcon_unchanged_under_the_day_it_is_first_stored(
+    sync_redis, stored, missing_code
+):
+    client = FakeS3(missing_code)
+    with patch("settings.EGRESS_FORMAT_VERSION", "0.0.1"):
+        _s3_save(client, DAY_1)
+    assert client.objects.keys() == {S3_OBJECT_DAY_1, S3_POINTER}
+    assert json.loads(client.objects[S3_OBJECT_DAY_1]) == stored
+    assert client.objects[S3_POINTER] == b"2026/12/14"
+
+
+def test_s3_keeps_one_object_when_the_encrypted_vcon_is_saved_again_on_another_day(sync_redis):
+    client = FakeS3()
+    _s3_save(client, DAY_1)
+    later = alg_and_enc_in_unprotected()
+    sync_redis.docs[f"vcon:{UUID}"] = later
+    _s3_save(client, DAY_2)
+    # One object, where the first save put it, holding the later save. The pointer has not moved.
+    assert client.objects.keys() == {S3_OBJECT_DAY_1, S3_POINTER}
+    assert client.objects[S3_POINTER] == b"2026/12/14"
+    assert json.loads(client.objects[S3_OBJECT_DAY_1]) == later
+    with _s3(client) as s3_storage:
+        assert s3_storage.get(UUID, S3_OPTS) == later
+        assert s3_storage.delete(UUID, S3_OPTS) is True
+    assert client.objects == {}
+
+
+def test_s3_writes_the_object_back_where_its_pointer_says_when_the_object_is_gone(sync_redis, stored):
+    # The pointer is what get and delete follow, so it decides the key even when
+    # its object was removed (a lifecycle rule, an operator). Nothing is written under day 2.
+    client = FakeS3()
+    _s3_save(client, DAY_1)
+    del client.objects[S3_OBJECT_DAY_1]
+    _s3_save(client, DAY_2)
+    assert client.objects.keys() == {S3_OBJECT_DAY_1, S3_POINTER}
+    assert client.objects[S3_POINTER] == b"2026/12/14"
+    with _s3(client) as s3_storage:
+        assert s3_storage.get(UUID, S3_OPTS) == stored
+
+
+def test_s3_replay_on_another_day_after_a_failed_object_write_uses_the_first_day(sync_redis, stored):
+    # The pointer is written before the object. A failed object write goes to the
+    # storage DLQ; its replay finds the pointer and does not start a second date.
+    client = FakeS3()
+    client.failing_puts.add(S3_OBJECT_DAY_1)
+    with pytest.raises(ClientError):
+        _s3_save(client, DAY_1)
+    assert client.objects.keys() == {S3_POINTER}
+    client.failing_puts.clear()
+    _s3_save(client, DAY_2)
+    assert client.objects.keys() == {S3_OBJECT_DAY_1, S3_POINTER}
+    assert json.loads(client.objects[S3_OBJECT_DAY_1]) == stored
+
+
+def test_s3_raises_when_the_pointer_cannot_be_read_for_another_reason(sync_redis):
+    # Not "no pointer": writing under today's date here could start a second object.
+    client = FakeS3(missing_code="SlowDown")
+    with pytest.raises(ClientError):
+        _s3_save(client, DAY_1)
+    assert client.objects == {}
 
 
 def test_webhook_posts_the_encrypted_vcon_without_adding_a_vcon_member(sync_redis, stored):

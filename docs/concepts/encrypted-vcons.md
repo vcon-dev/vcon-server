@@ -34,7 +34,8 @@ The server checks the JWE structure and never the cryptography.
 | `recipients` | Required. A non-empty array of objects |
 | `recipients[].encrypted_key` | Optional. Leave it out when the JWE Encrypted Key is empty, as with direct key agreement. An unpadded BASE64URL string when present. The empty string that some JOSE libraries write is accepted |
 | `recipients[].header` | Optional. An object |
-| `alg`, `enc` | Each is required, in the protected header, in `unprotected` or in the `header` of every recipient, and in one of those places only. `enc` in recipient headers has the same value in each |
+| `enc` | Required, in the protected header or in `unprotected`, and not in both. Refused in a recipient `header`, as core-05 section 6.3 places it in those two only |
+| `alg` | Required, in the protected header, in `unprotected` or in the `header` of every recipient, and in one of those places only |
 | `unprotected.uuid` | Required by this server. A UUID, with or without hyphens, in either case |
 
 The draft makes `unprotected.uuid` a SHOULD. This server requires it because it has nothing else to key the vCon by.
@@ -57,6 +58,17 @@ The Redis key is `vcon:<uuid>` with the UUID in lower case and hyphenated, the f
 | `VconRedis` reads and writes | No rename, no `vcon` stamp, no body normalization |
 | Links | Skipped. The worker logs the skipped links at INFO |
 | Storage | Written only by adapters that accept encrypted vCons. See [storage adapters](../reference/storage-adapters/index.md#store-encrypted-vcons) |
-| Egress lists | The UUID is forwarded as for any vCon |
+| Egress lists | The UUID is forwarded as for any vCon. See [egress lists](#expect-it-on-egress-lists) |
+| `api/vcon_hook.py` | `on_vcon_created` receives the encrypted vCon. See [the create hook](#check-your-create-hook) |
 
 A storage adapter parses the vCon and writes it again, so a copy read back from storage after the Redis key expires has the same members and values but not always the same bytes. The JWE still decrypts, since its values are unchanged.
+
+## Expect it on egress lists
+
+Skipping the links does not stop the chain. `VconChainRequest._wrap_up` still pushes the UUID of an encrypted vCon to every list in the chain's `egress_lists`, before the storage writes, as it does for any vCon.
+
+A consumer of an egress list therefore gets UUIDs of encrypted vCons too. When it calls `GET /vcon/{vcon_uuid}` for one, it reads the encrypted body, with `ciphertext` and `recipients` and none of `parties`, `dialog`, `analysis` or `attachments`. A consumer that cannot decrypt has to tell the forms apart and pass over it. A chain that takes the egress list as its ingress list skips its links for the vCon in the same way.
+
+## Check your create hook
+
+`vcon_hook.on_vcon_created` in `api/vcon_hook.py` runs for an encrypted vCon too. It receives the storage key form of the UUID, the encrypted vCon as a dict and the ingress lists. The API ignores any error the hook raises, so a hook that reads `parties` or `dialog` finds nothing and fails without a trace.

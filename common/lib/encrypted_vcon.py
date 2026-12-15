@@ -82,11 +82,12 @@ def _protected_header(vcon_dict: dict, errors: List[Error]) -> Dict[str, Any]:
 def _header_parameter_errors(
     protected: Dict[str, Any], unprotected: Dict[str, Any], recipients: List[Any]
 ) -> List[Error]:
-    """``alg`` and ``enc`` placement (core-05 section 6.3, RFC 7516 section 7.2.1).
+    """``alg`` and ``enc`` placement (core-05 section 6.3).
 
-    Each is in the JWE Protected Header, in ``unprotected`` or in the
-    ``header`` of every recipient, and in one of those locations only. ``enc``
-    is the same for all recipients, so in recipient headers it has one value.
+    ``enc`` is the same for all recipients and is in the JWE Protected Header
+    or in ``unprotected``, never in a recipient ``header``. ``alg`` is in one
+    of those two or in the ``header`` of every recipient. Neither is in more
+    than one location.
     """
     errors: List[Error] = []
     headers = [r.get("header") if isinstance(r, dict) else None for r in recipients]
@@ -117,11 +118,27 @@ def _header_parameter_errors(
                     "(core-05 section 6.3, RFC 7516 section 7.2.1)",
                 )
             )
-        if found and in_recipients:
+        if parameter == "enc":
+            if in_recipients:
+                errors.append(
+                    (
+                        ("recipients", in_recipients[0], "header", "enc"),
+                        "enc must not be in a recipient header: it is the same for all recipients and goes "
+                        "in the protected header or in unprotected (core-05 section 6.3)",
+                    )
+                )
+            elif not found:
+                errors.append(
+                    (
+                        ("enc",),
+                        "enc is required in the protected header or in unprotected (core-05 section 6.3)",
+                    )
+                )
+        elif found and in_recipients:
             errors.append(
                 (
-                    ("recipients", in_recipients[0], "header", parameter),
-                    f"{parameter} must not be in both {found[0]} and a recipient header "
+                    ("recipients", in_recipients[0], "header", "alg"),
+                    f"alg must not be in both {found[0]} and a recipient header "
                     "(core-05 section 6.3, RFC 7516 section 7.2.1)",
                 )
             )
@@ -129,16 +146,9 @@ def _header_parameter_errors(
             missing = next(i for i in range(len(headers)) if i not in in_recipients)
             errors.append(
                 (
-                    ("recipients", missing, "header", parameter) if in_recipients else (parameter,),
-                    f"{parameter} is required in the protected header, in unprotected or in the header of "
+                    ("recipients", missing, "header", "alg") if in_recipients else ("alg",),
+                    "alg is required in the protected header, in unprotected or in the header of "
                     "every recipient (core-05 section 6.3)",
-                )
-            )
-        elif parameter == "enc" and len({json.dumps(headers[i]["enc"]) for i in in_recipients}) > 1:
-            errors.append(
-                (
-                    ("recipients", in_recipients[1], "header", "enc"),
-                    "enc must be the same for all recipients (core-05 section 6.3)",
                 )
             )
     return errors
@@ -157,8 +167,9 @@ def encrypted_vcon_errors(vcon_dict: Any) -> List[Error]:
       string when present; the empty string some JOSE libraries write for an
       empty key is accepted too. ``header`` is optional and an object when
       present.
-    - ``alg`` and ``enc`` are each in the protected header, in ``unprotected``
-      or in the ``header`` of every recipient, and in one of those only.
+    - ``enc`` is in the protected header or in ``unprotected``. ``alg`` is in
+      one of those or in the ``header`` of every recipient. Neither is in
+      more than one location.
     - ``unprotected.uuid`` is a UUID, with or without hyphens. The draft says
       SHOULD; this server requires it because it has nothing else to key the
       vCon by.

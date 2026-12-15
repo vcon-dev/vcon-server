@@ -129,7 +129,8 @@ def save(
             # draft-ietf-vcon-vcon-core-05 section 6.4: stored opaquely in
             # vcon_json, never converted (the JWE tag covers it). It has no
             # readable version, created_at or subject: vcon is "encrypted",
-            # created_at is the time this storage ran.
+            # created_at is the time this storage first wrote it. A later
+            # save (another chain, a storage DLQ replay) keeps that time.
             now = datetime.now()
             uuid = encrypted_vcon_uuid(vcon_dict)
             vcon_data = {
@@ -141,6 +142,7 @@ def save(
                 "subject": None,
                 "vcon_json": vcon_dict,
             }
+            on_conflict_update = {k: v for k, v in vcon_data.items() if k != "created_at"}
         else:
             # If EGRESS_FORMAT_VERSION is set, downgrade the persisted payload to
             # that legacy format for downstream consumers built against an older
@@ -158,6 +160,7 @@ def save(
                 "subject": vcon.subject,
                 "vcon_json": vcon_json,
             }
+            on_conflict_update = vcon_data
 
         # Connect to Postgres
         db = get_db_connection(opts)
@@ -172,7 +175,7 @@ def save(
         # Insert or update the vCon
         VconsModel.insert(**vcon_data).on_conflict(
             conflict_target=(VconsModel.id),
-            update=vcon_data
+            update=on_conflict_update
         ).execute()
 
         logger.info("Finished the Postgres storage for vCon: %s", vcon_uuid)

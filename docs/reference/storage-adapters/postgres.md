@@ -79,7 +79,7 @@ With `EGRESS_FORMAT_VERSION` set, `vcon_json` and the `vcon` column hold the leg
 
 Any exception raises, so the server moves the vCon to the [storage DLQ](index.md#handle-a-failed-write). The adapter has no retry.
 
-A repeated `save` is safe, because it upserts on `id`.
+A repeated `save` is safe, because it upserts on `id`. The update sets every column. For an [encrypted vCon](index.md#store-encrypted-vcons) it leaves `created_at` alone, which then holds the time of the first write.
 
 ## Query the table
 

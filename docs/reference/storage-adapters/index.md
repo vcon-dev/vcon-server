@@ -160,9 +160,9 @@ An [encrypted vCon](../../concepts/encrypted-vcons.md) has no readable `parties`
 | Adapter | What it writes for an encrypted vCon |
 |---|---|
 | `file` | The JSON, in the base path. There is no `created_at` for a dated folder |
-| `postgres` | The JSON in `vcon_json`. `vcon` is `encrypted`, `subject` is null and `created_at` is the time of the write. `EGRESS_FORMAT_VERSION` does not apply |
+| `postgres` | The JSON in `vcon_json`. `vcon` is `encrypted`, `subject` is null and `created_at` is the time of the first write. A later `save` replaces the other columns and keeps `created_at`. `EGRESS_FORMAT_VERSION` does not apply |
 | `redis_storage` | The JSON |
-| `s3` | The JSON, under the day of the write. `EGRESS_FORMAT_VERSION` does not apply |
+| `s3` | The JSON, under the day of the first write. A later `save` reads the lookup pointer and overwrites the object at the date it holds, so there is one object per vCon. `EGRESS_FORMAT_VERSION` does not apply |
 | `webhook` | The JSON, with no `vcon` member added |
 
 Every other adapter is skipped for an encrypted vCon, and so is a module of your own until it sets the flag. A skip writes one INFO line, records `outcome: skipped` and puts nothing on the storage DLQ. `sftp` does not set the flag because its `save` fails for every vCon.
