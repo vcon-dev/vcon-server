@@ -123,7 +123,7 @@ To send a first vCon, follow the [quick start](../getting-started/quick-start.md
 Restart the conserver on code changes, as the Compose file does:
 
 ```bash
-uv run watchmedo auto-restart -p '*.py' -R -- python conserver/main.py
+uv run watchmedo auto-restart -p '*.py;**/*.py' -R -- python conserver/main.py
 ```
 
 Run the tests from the repo root. `pytest.ini` sets the import paths, and it loads `.env.test` if you create one from `.env.test.example`.
