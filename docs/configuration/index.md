@@ -251,7 +251,7 @@ chains:
       - my_list  # Must match where vCons are submitted
 ```
 
-The worker never reads `enabled`. Setting `enabled: 0` does not stop a chain, so remove its `ingress_lists` instead.
+Check that the chain does not set `enabled: 0`. The workers do not read the ingress lists of a disabled chain, so its vCons wait there.
 
 ## Continue with these guides
 
