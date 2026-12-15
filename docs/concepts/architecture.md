@@ -36,6 +36,7 @@ Every path ends the same way. A vCon UUID lands on a Redis list and a worker pop
 |---|---|---|
 | `POST /vcon` | A full vCon | Stores and indexes it. Queues it only when the request names `ingress_lists` |
 | `POST /vcon/external-ingress` | A full vCon | Stores and indexes it, then queues it on the one `ingress_list` its key allows |
+| `POST /vcon/encrypted`, `POST /vcon/external-ingress/encrypted` | An [encrypted vCon](encrypted-vcons.md) | Stores it as sent and does not index it. Queues it as the two routes above do |
 | `POST /vcon/ingress` | A list of UUIDs | Queues vCons that already exist. Loads a missing body from storage, and logs and skips a UUID found nowhere |
 | Follower | UUIDs from another server | Pops the upstream egress list, copies each body into Redis, with no TTL on a new key and any existing TTL kept, then queues it. It adds no sorted set or party index entry |
 | Internal re-entry | A UUID | A chain's `egress_lists`, the `tag_router` link and `POST /dlq/reprocess` all push to lists a chain may read |

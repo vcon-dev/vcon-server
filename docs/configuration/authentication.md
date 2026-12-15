@@ -10,7 +10,7 @@ The API checks a key on most routes. This page shows how to set those keys, how 
 |---|---|---|
 | Public | `GET /version`, `GET /health`, `GET /stats/queue`, `/docs`, `/redoc`, `/openapi.json` | None |
 | Main API | Every other route | The key must be in the global list |
-| External ingress | `POST /vcon/external-ingress` | The key must be listed for that ingress list. Global keys do not work here |
+| External ingress | `POST /vcon/external-ingress`, `POST /vcon/external-ingress/encrypted` | The key must be listed for that ingress list. Global keys do not work here |
 
 The [API routes](../reference/api-routes.md) page gives the rule for each route.
 

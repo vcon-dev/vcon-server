@@ -1,15 +1,24 @@
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
+from lib.encrypted_vcon import is_encrypted_vcon
 from lib.logging_utils import init_logger
 from lib.vcon_redis import VconRedis
 from lib.vcon_egress_compat import to_configured_legacy
 import boto3
+from botocore.exceptions import ClientError
 
 logger = init_logger(__name__)
 
+# This storage writes an encrypted vCon (core-05 section 6.4) without reading
+# or changing any member. Storages without this flag are skipped for one.
+ACCEPTS_ENCRYPTED_VCON = True
+
 
 default_options = {}
+
+# get_object error codes that mean "no such key" (see _stored_date_path).
+_NO_POINTER_CODES = {"NoSuchKey", "404", "AccessDenied", "403"}
 
 
 def _create_s3_client(opts: dict):
@@ -76,6 +85,23 @@ def _build_s3_key(vcon_uuid: str, date_path: Optional[str] = None, s3_path: Opti
     return f"{s3_path.rstrip('/')}/{key}"
 
 
+def _stored_date_path(s3, bucket: str, lookup_key: str) -> Optional[str]:
+    """The date path an existing lookup pointer holds, or None when there is no pointer.
+
+    The pointer is trusted as ``get`` and ``delete`` trust it, whether or not
+    the object it points to still exists. S3 answers 403 instead of 404 for a
+    missing key when the credentials lack ``s3:ListBucket``, so a denied read
+    counts as no pointer. Any other error is raised.
+    """
+    try:
+        response = s3.get_object(Bucket=bucket, Key=lookup_key)
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") in _NO_POINTER_CODES:
+            return None
+        raise
+    return response["Body"].read().decode("utf-8").strip()
+
+
 def save(
     vcon_uuid,
     opts=default_options,
@@ -92,16 +118,32 @@ def save(
         vcon_dict = to_configured_legacy(vcon.to_dict())
         body = json.dumps(vcon_dict)
 
-        date_path = _date_prefix(vcon.created_at)
+        lookup_key = _build_lookup_key(vcon_uuid, opts.get("s3_path"))
+        write_pointer = True
+        if is_encrypted_vcon(vcon_dict):
+            # No readable created_at: it is filed under the day it is first
+            # stored. A later save reuses the date its lookup pointer holds,
+            # so there is one object per vCon and delete reaches it.
+            date_path = _stored_date_path(s3, opts["aws_bucket"], lookup_key)
+            write_pointer = False
+            if date_path is None:
+                date_path = datetime.now(timezone.utc).strftime("%Y/%m/%d")
+                # The pointer goes first: if the object write below fails, the
+                # replay finds the pointer and writes under the same date.
+                s3.put_object(
+                    Bucket=opts["aws_bucket"], Key=lookup_key, Body=date_path.encode()
+                )
+        else:
+            date_path = _date_prefix(vcon.created_at)
         destination_directory = _build_s3_key(vcon_uuid, date_path, opts.get("s3_path"))
         s3.put_object(
             Bucket=opts["aws_bucket"], Key=destination_directory, Body=body
         )
 
-        lookup_key = _build_lookup_key(vcon_uuid, opts.get("s3_path"))
-        s3.put_object(
-            Bucket=opts["aws_bucket"], Key=lookup_key, Body=date_path.encode()
-        )
+        if write_pointer:
+            s3.put_object(
+                Bucket=opts["aws_bucket"], Key=lookup_key, Body=date_path.encode()
+            )
         logger.info(f"Finished S3 storage for vCon: {vcon_uuid}")
     except Exception as e:
         logger.error(

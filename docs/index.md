@@ -18,6 +18,8 @@ These pages cover the open source server and match the code in this repository. 
 
 The server carries `lawful_basis` attachments through the pipeline. It does not create, validate or enforce consent. See [lawful basis](concepts/lawful-basis.md) and [editions](concepts/editions.md).
 
+The server also stores encrypted vCons, sent to `POST /vcon/encrypted`. It stores an encrypted vCon without checking its lawful basis, because it cannot read the attachments. The sender is responsible for the lawful basis, and whoever decrypts the vCon runs the normal check. See [encrypted vCons](concepts/encrypted-vcons.md).
+
 ## Choose a starting point
 
 | You want to | Read |

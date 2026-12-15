@@ -91,6 +91,24 @@ cp .env.test.example .env.test
 
 `pytest.ini` loads `.env.test` before collection. Git ignores that file. Never commit real keys.
 
+### Run the S3 tests against a real service
+
+The S3 adapter tests in `common/tests/test_encrypted_vcon.py` run against a dict-backed client. They run again against a real S3 or S3-compatible service when you name one, and skip otherwise. Each test writes under its own prefix and removes what it wrote.
+
+| Variable | Value |
+|---|---|
+| `S3_TEST_ENDPOINT_URL` | The service URL, passed to the adapter as `endpoint_url` |
+| `S3_TEST_BUCKET` | An existing bucket you can throw away |
+| `S3_TEST_ACCESS_KEY_ID`, `S3_TEST_SECRET_ACCESS_KEY` | A key that may list the bucket. The tests inspect the bucket with it |
+| `S3_TEST_OBJECTS_ONLY_ACCESS_KEY_ID`, `S3_TEST_OBJECTS_ONLY_SECRET_ACCESS_KEY` | Optional. A key allowed `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` and not `s3:ListBucket`. The tests run once more with the adapter on this key |
+| `S3_TEST_REGION` | Optional. Default `us-east-1` |
+
+```bash
+docker compose run --rm -e S3_TEST_ENDPOINT_URL=http://s3:9000 -e S3_TEST_BUCKET=scratch \
+  -e S3_TEST_ACCESS_KEY_ID=example-key -e S3_TEST_SECRET_ACCESS_KEY=example-secret \
+  conserver pytest common/tests/test_encrypted_vcon.py -k test_s3
+```
+
 ## Format your code
 
 `pyproject.toml` configures black with a line length of 120 and no string normalization. Format the code you change, and leave the rest of the file alone to keep the diff small. Not every file in the repo is black clean.

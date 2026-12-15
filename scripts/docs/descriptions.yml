@@ -78,7 +78,7 @@ environment:
     VCON_CONTEXT_EXPIRY: Seconds before ingress context data expires in Redis.
     VCON_DLQ_EXPIRY: TTL in seconds for a vCon in a dead letter queue. The ingress DLQ sets the TTL to this value. The storage DLQ only raises a lower TTL. `0` leaves the existing TTL alone.
     VCON_INDEX_EXPIRY: Seconds before the search index keys written by the API expire.
-    VCON_REDIS_EXPIRY: TTL in seconds on vCon keys written by `POST /vcon` and `POST /vcon/external-ingress`, and on a vCon cached back from a storage backend.
+    VCON_REDIS_EXPIRY: TTL in seconds on vCon keys written by `POST /vcon`, `POST /vcon/external-ingress` and their `/encrypted` routes, and on a vCon cached back from a storage backend.
     VCON_SERVER_BUILD_TIME: Image build time. The Dockerfiles set it from a build argument.
     VCON_SERVER_GIT_COMMIT: Git commit of the build. The Dockerfiles set it from a build argument. Sentry uses it as the release.
     VCON_SERVER_VERSION: Server version string. The Dockerfiles set it from a build argument.
@@ -181,7 +181,7 @@ metrics:
     conserver.main_loop.count_vcons_received: vCons popped from an ingress list. Attribute is `ingress_list`.
     conserver.main_loop.vcon_processing_time: Chain processing time in seconds, per vCon that left a chain without an exception, including those a link halted. Attribute is `chain.name`.
     conserver.redis.memory_used_bytes: Redis `used_memory` from `INFO memory`, in bytes.
-    conserver.storage.count: Storage writes. Attributes are `backend` and `outcome`, which is `success` or `error`.
+    conserver.storage.count: Storage writes. Attributes are `backend` and `outcome`, which is `success`, `error` or `skipped`. `skipped` counts an encrypted vCon that the backend does not accept.
     conserver.storage.duration_ms: Storage write time in milliseconds. Attributes are `backend` and `outcome`.
     conserver.storage.milvus.embedding_failures: Failed embedding calls in the `milvus` adapter.
     conserver.storage.milvus.embedding_time: Embedding call time in seconds in the `milvus` adapter.

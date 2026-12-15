@@ -70,6 +70,10 @@ The `lawful_basis` name appears in non-test code in three places only, `common/l
 
 The attachment shares the lifetime of the vCon body. See [the vCon lifecycle](vcon-lifecycle.md).
 
+## Know the limit for encrypted vCons
+
+The server stores an [encrypted vCon](encrypted-vcons.md) without checking its lawful basis. Any `lawful_basis` attachment is inside the ciphertext, so the server cannot tell whether one is there. The sender is responsible for it, and whoever decrypts the vCon runs the normal check. The ingest log line says `lawful basis was NOT checked`, so the gap shows in the logs. No adapter reads an encrypted vCon, and that includes the `utopia` grant check.
+
 ## Review the remaining limits
 
 The server does not act on `expiration` or on a `granted: false` grant. A vCon with an expired basis stays where it is and keeps running through chains. Only the `utopia` adapter reads those fields, when it renders and when `require_analysis_grant` is on.

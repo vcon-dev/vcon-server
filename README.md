@@ -27,6 +27,8 @@ You need Docker with the Compose plugin. The [quick start](docs/getting-started/
 
 The server carries `lawful_basis` attachments through the pipeline. It does not create, validate or enforce consent. See [lawful basis](docs/concepts/lawful-basis.md).
 
+The server also stores encrypted vCons, sent to `POST /vcon/encrypted`. It stores an encrypted vCon without checking its lawful basis, because it cannot read the attachments. The sender is responsible for the lawful basis, and whoever decrypts the vCon runs the normal check. See [encrypted vCons](docs/concepts/encrypted-vcons.md).
+
 ## Run the tests
 
 With the stack running:

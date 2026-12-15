@@ -61,6 +61,7 @@ nav:
     - vCon Lifecycle: concepts/vcon-lifecycle.md
     - Chains, Links and Storage: concepts/chains-links-storage.md
     - Lawful Basis: concepts/lawful-basis.md
+    - Encrypted vCons: concepts/encrypted-vcons.md
     - Editions: concepts/editions.md
   - Guides:
     - Installation:

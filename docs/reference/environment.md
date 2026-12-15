@@ -51,7 +51,7 @@ The code reads 46 variables.
 | `VCON_CONTEXT_EXPIRY` | `86400` | integer | `common/settings.py` | Seconds before ingress context data expires in Redis. |
 | `VCON_DLQ_EXPIRY` | `604800` | integer | `common/settings.py` | TTL in seconds for a vCon in a dead letter queue. The ingress DLQ sets the TTL to this value. The storage DLQ only raises a lower TTL. `0` leaves the existing TTL alone. |
 | `VCON_INDEX_EXPIRY` | `86400` | integer | `common/settings.py` | Seconds before the search index keys written by the API expire. |
-| `VCON_REDIS_EXPIRY` | `3600` | integer | `common/settings.py` | TTL in seconds on vCon keys written by `POST /vcon` and `POST /vcon/external-ingress`, and on a vCon cached back from a storage backend. |
+| `VCON_REDIS_EXPIRY` | `3600` | integer | `common/settings.py` | TTL in seconds on vCon keys written by `POST /vcon`, `POST /vcon/external-ingress` and their `/encrypted` routes, and on a vCon cached back from a storage backend. |
 | `VCON_SERVER_BUILD_TIME` | `unknown` | string | `common/version.py` | Image build time. The Dockerfiles set it from a build argument. |
 | `VCON_SERVER_GIT_COMMIT` | `unknown` in `common/version.py`<br>none in `common/lib/error_tracking.py` | string | `common/lib/error_tracking.py`<br>`common/version.py` | Git commit of the build. The Dockerfiles set it from a build argument. Sentry uses it as the release. |
 | `VCON_SERVER_VERSION` | `dev` | string | `common/version.py` | Server version string. The Dockerfiles set it from a build argument. |
