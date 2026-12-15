@@ -1383,16 +1383,14 @@ def test_postgres_storage_stores_the_encrypted_json_unchanged(sync_redis, stored
 
 class FakeS3:
     """Dict-backed S3 client double. A missing key raises what botocore raises:
-    ``NoSuchKey``, or ``AccessDenied`` when the credentials may not list the bucket."""
+    ``NoSuchKey``, or ``AccessDenied``, which is what Amazon S3 answers when the
+    credentials may not list the bucket."""
 
     def __init__(self, missing_code="NoSuchKey"):
         self.objects = {}
         self.missing_code = missing_code
-        self.failing_puts = set()
 
     def put_object(self, Bucket, Key, Body):
-        if Key in self.failing_puts:
-            raise ClientError({"Error": {"Code": "InternalError", "Message": "try again"}}, "PutObject")
         self.objects[Key] = Body.encode() if isinstance(Body, str) else Body
 
     def get_object(self, Bucket, Key):
@@ -1403,93 +1401,234 @@ class FakeS3:
     def delete_object(self, Bucket, Key):
         self.objects.pop(Key, None)
 
+    def list_objects_v2(self, Bucket, Prefix):
+        return {"Contents": [{"Key": key} for key in sorted(self.objects) if key.startswith(Prefix)]}
 
-S3_OPTS = {"aws_bucket": "bkt", "s3_path": "archive"}
-S3_POINTER = f"archive/lookup/{UUID}.txt"
+
+class FailingPuts:
+    """Passes every call to the client, except a ``put_object`` to a key in ``keys``, which fails."""
+
+    def __init__(self, client, keys):
+        self._client = client
+        self._keys = keys
+
+    def put_object(self, **kwargs):
+        if kwargs["Key"] in self._keys:
+            raise ClientError({"Error": {"Code": "InternalError", "Message": "try again"}}, "PutObject")
+        return self._client.put_object(**kwargs)
+
+    def __getattr__(self, name):
+        return getattr(self._client, name)
+
+
 DAY_1 = datetime(2026, 12, 14, 23, 50, tzinfo=timezone.utc)
 DAY_2 = datetime(2026, 12, 15, 0, 10, tzinfo=timezone.utc)
-S3_OBJECT_DAY_1 = f"archive/2026/12/14/{UUID}.vcon"
 
 
-@contextmanager
-def _s3(client):
-    from lib.vcon_redis import VconRedis
-    from storage import s3 as s3_storage
+class S3Store:
+    """One prefix of a bucket, as the S3 tests see it: the dict-backed double or a real service.
 
-    # See _postgres_save: the module may hold a mock VconRedis.
-    with (
-        patch.object(s3_storage, "VconRedis", VconRedis),
-        patch.object(s3_storage, "_create_s3_client", return_value=client),
-    ):
-        yield s3_storage
+    ``inspector`` is the client the tests look at the bucket with. ``opts`` are
+    the adapter's options. ``adapter_client`` is the client the adapter gets;
+    None lets the adapter build its own boto3 client from ``opts``.
+    """
+
+    def __init__(self, inspector, opts, adapter_client=None):
+        self.inspector = inspector
+        self.opts = opts
+        self.adapter_client = adapter_client
+        self.failing_puts = set()
+        self.pointer = f"{opts['s3_path']}/lookup/{UUID}.txt"
+
+    def object_key(self, date_path):
+        return f"{self.opts['s3_path']}/{date_path}/{UUID}.vcon"
+
+    def listing(self):
+        """Every object under the prefix, by key, read back from the bucket."""
+        bucket = self.opts["aws_bucket"]
+        found = self.inspector.list_objects_v2(Bucket=bucket, Prefix=self.opts["s3_path"] + "/").get("Contents", [])
+        held = {o["Key"]: self.inspector.get_object(Bucket=bucket, Key=o["Key"])["Body"].read() for o in found}
+        logging.getLogger(__name__).info(
+            "bucket %s holds %s",
+            bucket,
+            {key: body.decode() if key == self.pointer else f"{len(body)} bytes" for key, body in held.items()},
+        )
+        return held
+
+    def remove(self, key):
+        self.inspector.delete_object(Bucket=self.opts["aws_bucket"], Key=key)
+
+    @contextmanager
+    def adapter(self, day=DAY_1):
+        """storage.s3, pointed at this store, with ``day`` as the time it reads."""
+        from lib.vcon_redis import VconRedis
+        from storage import s3 as s3_storage
+
+        create = s3_storage._create_s3_client
+        clock = MagicMock(now=MagicMock(return_value=day), fromisoformat=datetime.fromisoformat)
+        # tests/storage/test_s3.py imports the module while lib.vcon_redis is a
+        # MagicMock, which leaves a mock VconRedis behind in it.
+        with (
+            patch.object(s3_storage, "VconRedis", VconRedis),
+            patch.object(
+                s3_storage,
+                "_create_s3_client",
+                side_effect=lambda opts: FailingPuts(self.adapter_client or create(opts), self.failing_puts),
+            ),
+            patch.object(s3_storage, "datetime", clock),
+        ):
+            yield s3_storage
+
+    def save(self, day):
+        with self.adapter(day) as s3_storage:
+            s3_storage.save(UUID, self.opts)
 
 
-def _s3_save(client, day):
-    with _s3(client) as s3_storage, patch.object(s3_storage, "datetime", MagicMock(now=MagicMock(return_value=day))):
-        s3_storage.save(UUID, S3_OPTS)
+S3_TEST_ENV = ("S3_TEST_ENDPOINT_URL", "S3_TEST_BUCKET", "S3_TEST_ACCESS_KEY_ID", "S3_TEST_SECRET_ACCESS_KEY")
+S3_TEST_OBJECTS_ONLY_ENV = ("S3_TEST_OBJECTS_ONLY_ACCESS_KEY_ID", "S3_TEST_OBJECTS_ONLY_SECRET_ACCESS_KEY")
 
 
-@pytest.mark.parametrize("missing_code", ["NoSuchKey", "AccessDenied"])
-def test_s3_storage_stores_the_encrypted_vcon_unchanged_under_the_day_it_is_first_stored(
-    sync_redis, stored, missing_code
-):
+def _fake_s3_store(missing_code):
     client = FakeS3(missing_code)
+    return S3Store(client, {"aws_bucket": "bkt", "s3_path": "archive"}, adapter_client=client)
+
+
+@pytest.fixture(
+    params=[
+        "fake",
+        "fake-denied-when-missing",
+        pytest.param("live", marks=pytest.mark.integration),
+        pytest.param("live-objects-only", marks=pytest.mark.integration),
+    ]
+)
+def s3_store(request):
+    """The dict-backed double, always; a real S3 or S3-compatible service when one is named.
+
+    ``live`` needs S3_TEST_ENDPOINT_URL, S3_TEST_BUCKET (an existing, disposable
+    bucket), S3_TEST_ACCESS_KEY_ID and S3_TEST_SECRET_ACCESS_KEY, a key that may
+    list the bucket. ``live-objects-only`` also needs
+    S3_TEST_OBJECTS_ONLY_ACCESS_KEY_ID and S3_TEST_OBJECTS_ONLY_SECRET_ACCESS_KEY,
+    a key allowed s3:GetObject, s3:PutObject and s3:DeleteObject on the bucket
+    and not s3:ListBucket; the adapter then runs with that key. S3_TEST_REGION is
+    optional. Each test works under its own prefix and removes what it wrote.
+    """
+    if request.param.startswith("fake"):
+        yield _fake_s3_store("AccessDenied" if request.param == "fake-denied-when-missing" else "NoSuchKey")
+        return
+
+    names = S3_TEST_ENV + (S3_TEST_OBJECTS_ONLY_ENV if request.param == "live-objects-only" else ())
+    env = {name: os.getenv(name) for name in names}
+    if not all(env.values()):
+        pytest.skip("Requires an explicit disposable S3 endpoint, bucket and keys: " + ", ".join(names))
+    import boto3
+
+    region = os.getenv("S3_TEST_REGION", "us-east-1")
+    inspector = boto3.client(
+        "s3",
+        endpoint_url=env["S3_TEST_ENDPOINT_URL"],
+        aws_access_key_id=env["S3_TEST_ACCESS_KEY_ID"],
+        aws_secret_access_key=env["S3_TEST_SECRET_ACCESS_KEY"],
+        region_name=region,
+    )
+    key_id, secret = (env[name] for name in names[-2:])
+    store = S3Store(
+        inspector,
+        {
+            "aws_bucket": env["S3_TEST_BUCKET"],
+            "s3_path": f"encrypted-vcon-tests/{os.urandom(8).hex()}",
+            "endpoint_url": env["S3_TEST_ENDPOINT_URL"],
+            "aws_access_key_id": key_id,
+            "aws_secret_access_key": secret,
+            "aws_region": region,
+        },
+    )
+    try:
+        yield store
+    finally:
+        for key in store.listing():
+            store.remove(key)
+
+
+def test_s3_storage_stores_the_encrypted_vcon_unchanged_under_the_day_it_is_first_stored(sync_redis, stored, s3_store):
     with patch("settings.EGRESS_FORMAT_VERSION", "0.0.1"):
-        _s3_save(client, DAY_1)
-    assert client.objects.keys() == {S3_OBJECT_DAY_1, S3_POINTER}
-    assert json.loads(client.objects[S3_OBJECT_DAY_1]) == stored
-    assert client.objects[S3_POINTER] == b"2026/12/14"
+        s3_store.save(DAY_1)
+    held = s3_store.listing()
+    assert held.keys() == {s3_store.object_key("2026/12/14"), s3_store.pointer}
+    assert json.loads(held[s3_store.object_key("2026/12/14")]) == stored
+    assert held[s3_store.pointer] == b"2026/12/14"
+    with s3_store.adapter() as s3_storage:
+        assert s3_storage.get(UUID, s3_store.opts) == stored
 
 
-def test_s3_keeps_one_object_when_the_encrypted_vcon_is_saved_again_on_another_day(sync_redis):
-    client = FakeS3()
-    _s3_save(client, DAY_1)
+def test_s3_keeps_one_object_when_the_encrypted_vcon_is_saved_again_on_another_day(sync_redis, s3_store):
+    s3_store.save(DAY_1)
+    assert s3_store.listing().keys() == {s3_store.object_key("2026/12/14"), s3_store.pointer}
     later = alg_and_enc_in_unprotected()
     sync_redis.docs[f"vcon:{UUID}"] = later
-    _s3_save(client, DAY_2)
+    s3_store.save(DAY_2)
     # One object, where the first save put it, holding the later save. The pointer has not moved.
-    assert client.objects.keys() == {S3_OBJECT_DAY_1, S3_POINTER}
-    assert client.objects[S3_POINTER] == b"2026/12/14"
-    assert json.loads(client.objects[S3_OBJECT_DAY_1]) == later
-    with _s3(client) as s3_storage:
-        assert s3_storage.get(UUID, S3_OPTS) == later
-        assert s3_storage.delete(UUID, S3_OPTS) is True
-    assert client.objects == {}
+    held = s3_store.listing()
+    assert held.keys() == {s3_store.object_key("2026/12/14"), s3_store.pointer}
+    assert held[s3_store.pointer] == b"2026/12/14"
+    assert json.loads(held[s3_store.object_key("2026/12/14")]) == later
+    with s3_store.adapter(DAY_2) as s3_storage:
+        assert s3_storage.get(UUID, s3_store.opts) == later
+        assert s3_storage.delete(UUID, s3_store.opts) is True
+    assert s3_store.listing() == {}
 
 
-def test_s3_writes_the_object_back_where_its_pointer_says_when_the_object_is_gone(sync_redis, stored):
+def test_s3_writes_the_object_back_where_its_pointer_says_when_the_object_is_gone(sync_redis, stored, s3_store):
     # The pointer is what get and delete follow, so it decides the key even when
     # its object was removed (a lifecycle rule, an operator). Nothing is written under day 2.
-    client = FakeS3()
-    _s3_save(client, DAY_1)
-    del client.objects[S3_OBJECT_DAY_1]
-    _s3_save(client, DAY_2)
-    assert client.objects.keys() == {S3_OBJECT_DAY_1, S3_POINTER}
-    assert client.objects[S3_POINTER] == b"2026/12/14"
-    with _s3(client) as s3_storage:
-        assert s3_storage.get(UUID, S3_OPTS) == stored
+    s3_store.save(DAY_1)
+    s3_store.remove(s3_store.object_key("2026/12/14"))
+    assert s3_store.listing().keys() == {s3_store.pointer}
+    s3_store.save(DAY_2)
+    held = s3_store.listing()
+    assert held.keys() == {s3_store.object_key("2026/12/14"), s3_store.pointer}
+    assert held[s3_store.pointer] == b"2026/12/14"
+    with s3_store.adapter(DAY_2) as s3_storage:
+        assert s3_storage.get(UUID, s3_store.opts) == stored
 
 
-def test_s3_replay_on_another_day_after_a_failed_object_write_uses_the_first_day(sync_redis, stored):
+def test_s3_replay_on_another_day_after_a_failed_object_write_uses_the_first_day(sync_redis, stored, s3_store):
     # The pointer is written before the object. A failed object write goes to the
     # storage DLQ; its replay finds the pointer and does not start a second date.
-    client = FakeS3()
-    client.failing_puts.add(S3_OBJECT_DAY_1)
+    s3_store.failing_puts.add(s3_store.object_key("2026/12/14"))
     with pytest.raises(ClientError):
-        _s3_save(client, DAY_1)
-    assert client.objects.keys() == {S3_POINTER}
-    client.failing_puts.clear()
-    _s3_save(client, DAY_2)
-    assert client.objects.keys() == {S3_OBJECT_DAY_1, S3_POINTER}
-    assert json.loads(client.objects[S3_OBJECT_DAY_1]) == stored
+        s3_store.save(DAY_1)
+    assert s3_store.listing().keys() == {s3_store.pointer}
+    s3_store.failing_puts.clear()
+    s3_store.save(DAY_2)
+    held = s3_store.listing()
+    assert held.keys() == {s3_store.object_key("2026/12/14"), s3_store.pointer}
+    assert json.loads(held[s3_store.object_key("2026/12/14")]) == stored
+
+
+def test_s3_files_an_unsigned_vcon_by_its_created_at_on_every_save(sync_redis, s3_store):
+    # Unchanged: the date is the vCon's own, whatever day it is saved on, and the pointer is rewritten.
+    unsigned = dict(_unsigned_vcon(), uuid=UUID)
+    sync_redis.docs[f"vcon:{UUID}"] = unsigned
+    s3_store.save(DAY_1)
+    assert s3_store.listing().keys() == {s3_store.object_key("2026/10/11"), s3_store.pointer}
+    sync_redis.docs[f"vcon:{UUID}"] = dict(unsigned, subject="saved again")
+    s3_store.save(DAY_2)
+    held = s3_store.listing()
+    assert held.keys() == {s3_store.object_key("2026/10/11"), s3_store.pointer}
+    assert held[s3_store.pointer] == b"2026/10/11"
+    assert json.loads(held[s3_store.object_key("2026/10/11")])["subject"] == "saved again"
+    with s3_store.adapter(DAY_2) as s3_storage:
+        assert s3_storage.get(UUID, s3_store.opts)["subject"] == "saved again"
+        assert s3_storage.delete(UUID, s3_store.opts) is True
+    assert s3_store.listing() == {}
 
 
 def test_s3_raises_when_the_pointer_cannot_be_read_for_another_reason(sync_redis):
     # Not "no pointer": writing under today's date here could start a second object.
-    client = FakeS3(missing_code="SlowDown")
+    store = _fake_s3_store("SlowDown")
     with pytest.raises(ClientError):
-        _s3_save(client, DAY_1)
-    assert client.objects == {}
+        store.save(DAY_1)
+    assert store.listing() == {}
 
 
 def test_webhook_posts_the_encrypted_vcon_without_adding_a_vcon_member(sync_redis, stored):
