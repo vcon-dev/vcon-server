@@ -64,6 +64,17 @@ def test_init_sentry_release_is_none_when_commit_env_missing(mock_init, monkeypa
     assert mock_init.call_args.kwargs["release"] is None
 
 
+@patch("lib.error_tracking.sentry_sdk.init")
+def test_init_sentry_works_without_env(mock_init, monkeypatch):
+    # A DSN without ENV must not stop the server from starting.
+    monkeypatch.setenv("SENTRY_DSN", "https://example@sentry.io/1")
+    monkeypatch.delenv("ENV", raising=False)
+
+    init_sentry()
+
+    assert mock_init.call_args.kwargs["environment"] is None
+
+
 @patch("lib.error_tracking.init_sentry")
 def test_init_error_tracker_invokes_extension_enrich_when_present(
     mock_init_sentry, monkeypatch, _no_ext_module

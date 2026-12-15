@@ -346,7 +346,7 @@ route:
 
 ## Report errors to Sentry
 
-Set `SENTRY_DSN` and `ENV` to turn on Sentry for the conserver side. Logging at `ERROR` becomes an event, and `INFO` and above become breadcrumbs. The API process does not initialize Sentry. See the [environment reference](../reference/environment.md).
+Set `SENTRY_DSN` to turn on Sentry for the conserver side, and `ENV` to name the Sentry environment. Logging at `ERROR` becomes an event, and `INFO` and above become breadcrumbs. The API process does not initialize Sentry. See the [environment reference](../reference/environment.md).
 
 ## Record chain events with a tracer
 

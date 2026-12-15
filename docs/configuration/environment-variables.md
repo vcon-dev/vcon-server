@@ -128,7 +128,7 @@ The [metrics reference](../reference/metrics.md) lists the metric names. [Monito
 
 ## Report errors to Sentry
 
-Set `SENTRY_DSN` to turn on Sentry. `ENV` must then be set too, because `common/lib/error_tracking.py` reads it directly and raises `KeyError` without it. The `dev` default in `settings` does not apply there.
+Set `SENTRY_DSN` to turn on Sentry. `ENV` names the Sentry environment. Without it, Sentry uses `SENTRY_ENVIRONMENT`, or else `production`. The `dev` default in `settings` does not apply there.
 
 `VCON_SERVER_GIT_COMMIT`, when set, becomes the Sentry release.
 

@@ -26,7 +26,7 @@ The code reads 46 variables.
 | `CONSERVER_WORKERS` | `1` | integer | `common/settings.py` | Number of worker processes. Values under 1 become 1. |
 | `DEEPGRAM_KEY` | none | string | `common/settings.py` | Read into `settings`, but no code uses that setting. The `deepgram_link` link takes its key from link options. |
 | `EGRESS_FORMAT_VERSION` | none | string | `common/settings.py` | Legacy vCon version string emitted by the `webhook` link, the `postgres`, `s3` and `elasticsearch` storage adapters and the `GET /vcon/{uuid}` and `GET /vcons` reads. `0.0.1` is the only supported value. Empty or unset emits the current spec. Redis and link processing stay on the current spec either way. |
-| `ENV` | `dev` in `common/settings.py`<br>required in `common/lib/error_tracking.py` | string | `common/lib/error_tracking.py`<br>`common/settings.py` | Sentry environment name. The `settings` value is unused. `common/lib/error_tracking.py` reads the variable directly when `SENTRY_DSN` is set, and has no default. |
+| `ENV` | `dev` in `common/settings.py`<br>none in `common/lib/error_tracking.py` | string | `common/lib/error_tracking.py`<br>`common/settings.py` | Sentry environment name. The `settings` value is unused. `common/lib/error_tracking.py` reads the variable directly. Unset, Sentry uses `SENTRY_ENVIRONMENT`, or else `production`. |
 | `GROQ_API_KEY` | `YOUR_GROQ_API_KEY` | string | `conserver/links/groq_whisper/__init__.py` | Default `API_KEY` option for the `groq_whisper` link. |
 | `HOSTNAME` | `http://localhost:8000` | string | `common/settings.py` | Read into `settings`, but no code uses that setting. |
 | `LOGGING_CONFIG_FILE` | `logging.conf` beside `common/settings.py` | string | `common/settings.py` | Path passed to `logging.config.fileConfig`. The repo also ships `common/logging_dev.conf`. |
@@ -41,7 +41,7 @@ The code reads 46 variables.
 | `OTEL_METRIC_EXPORT_INTERVAL` | `5000` | integer | `common/lib/metrics.py` | Metric export interval in milliseconds. |
 | `OTEL_SERVICE_NAME` | `vcon-server` | string | `common/lib/metrics.py`<br>`common/lib/tracing.py` | Value of the `service.name` resource attribute on metrics and spans. The Compose file sets `conserver` and `api`. |
 | `REDIS_URL` | `redis://localhost` | string | `common/settings.py` | Redis connection URL. `docker/wait_for_redis.sh` reads it too, and skips its wait when it is unset or empty. |
-| `SENTRY_DSN` | none | string | `common/lib/error_tracking.py` | Sentry DSN. Unset, Sentry stays off. Set, `ENV` must be in the process environment too. |
+| `SENTRY_DSN` | none | string | `common/lib/error_tracking.py` | Sentry DSN. Unset, Sentry stays off. |
 | `SXT_API_KEY` | none | string | `common/storage/spaceandtime/__init__.py` | Space and Time API key for the `spaceandtime` storage adapter. |
 | `SXT_VCON_TABLENAME` | none | string | `common/storage/spaceandtime/__init__.py` | Table name for the `spaceandtime` storage adapter. |
 | `SXT_VCON_TABLE_WRITE_BISCUI` | none | string | `common/storage/spaceandtime/__init__.py` | Write biscuit for the `spaceandtime` storage adapter. The code reads this exact name, which lacks the final `T` of the Python constant `SXT_VCON_TABLE_WRITE_BISCUIT`. |
